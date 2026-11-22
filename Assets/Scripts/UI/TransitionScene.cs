@@ -18,6 +18,16 @@ public class TransitionScene : MonoBehaviour
         {
             Destroy(gameObject);
         }
+        // FadeOut() (reveal the arena) is called right before a solo level's
+        // intro dialogue plays (see Network_Manager.WaitForAllPlayersLoadedThenStartMatch),
+        // and PlayDialogueAndWait sets Time.timeScale = 0 for that dialogue's
+        // whole duration - with the Animator on default (scaled) update mode,
+        // that freezes this fade transition mid-flight, often within the
+        // same frame it started, leaving the screen stuck fully black for as
+        // long as the dialogue is up. A cover transition is pure UI/camera
+        // dressing, not gameplay, so it should never be at the mercy of a
+        // gameplay pause either way - unscaled time keeps it immune for good.
+        animator.updateMode = AnimatorUpdateMode.UnscaledTime;
     }
     public void Transition(float time)
     {

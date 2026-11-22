@@ -12,6 +12,7 @@ using static UnityEngine.InputSystem.InputAction;
 using HR.Object.Skill;
 using HR.Map;
 using HR.Network.Select;
+using HR.Story;
 
 namespace HR.Object.Player{
 // [RequireComponent(typeof(NavMeshAgent))]
@@ -63,6 +64,12 @@ public abstract class CharacterBase: Health
     // not by anything on this class itself. Defaults locked so there's no
     // window to act before Network_Manager explicitly arms the countdown.
     [SyncVar] public bool isInputLocked = true;
+    // Solo Mode tutorial beats only (see LevelEvent.SetsInputRestriction) -
+    // narrows what's allowed WITHOUT a full isInputLocked freeze, e.g.
+    // "only moving works right now" while still letting the player walk
+    // over to where a bomb is supposed to go. None for every non-tutorial
+    // level/game mode - never set outside Network_Manager.FireLevelEvent.
+    [SyncVar] public TutorialInputRestriction InputRestriction;
 
     [Header("Status")]
     public float moveSpeed;
@@ -190,6 +197,7 @@ public abstract class CharacterBase: Health
         networkAnimator = GetComponent<NetworkAnimator>();
         Manager.Player_List.Add(this);
         DontDestroyOnLoad(gameObject);
+        ReplaceGridHighlightWithCornerFrame();
         // A new slot just appeared in Player_List - PlayerName/lives haven't
         // synced yet at this exact moment, but their own hooks will refresh
         // this again the instant they do (see OnPlayerNameChanged/
@@ -574,11 +582,24 @@ public abstract class CharacterBase: Health
         // animation keeps playing while the character is frozen in place.
         // Set on the owning client only; NetworkAnimator (client authority)
         // replicates the parameter to everyone else.
-        bool canMove = !isSkillLocked && !isInputLocked;
+        bool canMove = !isSkillLocked && !isInputLocked && InputRestriction != TutorialInputRestriction.BombOnly;
         bool isMoving = canMove && moveVector != Vector2.zero;
         if (animator != null) animator.SetBool("isMove", isMoving);
 
-        if (!canMove) return;
+        if (!canMove)
+        {
+            // Stopping here used to just mean "stop SETTING velocity" -
+            // whatever the Rigidbody was already carrying when a lock
+            // engaged (isInputLocked, InputRestriction.BombOnly, mid-stride
+            // at full speed) kept it coasting in a straight line with
+            // nothing to actually halt it, e.g. shooting right off the edge
+            // of the tutorial's exit tile the instant it triggers the
+            // completion dialogue. Explicitly zero it every locked tick
+            // instead, the same way SetSkillLocked already does for its own
+            // lock.
+            rd.velocity = Vector3.zero;
+            return;
+        }
         rd.velocity = new Vector3(moveVector.x, 0, moveVector.y) * EffectiveMoveSpeed;
 
         // Face the direction actually being moved in - keeps whatever
@@ -595,6 +616,7 @@ public abstract class CharacterBase: Health
     protected virtual void NormalAttack()
     {
         if (isInputLocked) return;
+        if (InputRestriction == TutorialInputRestriction.MovementOnly) return;
         if (bombAmount == 0) return;
         bombAmount -= 1;
         LocalPlayerHUD.Instance?.Refresh(this);
@@ -932,11 +954,35 @@ public abstract class CharacterBase: Health
         OffsetGridHighlight(mountRideHeight);
     }
     Transform gridHighlight;
+    // Measuring the original square's renderer bounds in Awake() turned out
+    // unreliable (Renderer.bounds isn't always valid that early) - exposed
+    // as a tunable instead so it can just be dialed in by eye per-prefab.
+    [SerializeField] float gridHighlightFrameSize = 0.9f;
     void OffsetGridHighlight(float deltaY)
     {
         if (gridHighlight == null) gridHighlight = transform.Find("GridHighlight");
         if (gridHighlight == null) return;
         gridHighlight.localPosition += new Vector3(0, deltaY, 0);
+    }
+    // Swaps the prefab's plain green square for a procedural 4-corner
+    // "target lock" frame (same shared builder as TutorialWaypointMarker) -
+    // every character prefab already has a GridHighlight child positioned
+    // correctly at floor height, so this only hides its existing renderer(s)
+    // and adds the new frame geometry under it, without touching the
+    // prefab asset itself.
+    void ReplaceGridHighlightWithCornerFrame()
+    {
+        if (gridHighlight == null) gridHighlight = transform.Find("GridHighlight");
+        if (gridHighlight == null)
+        {
+            Debug.LogWarning($"{name}: no direct child named 'GridHighlight' - corner frame not added.", this);
+            return;
+        }
+        foreach (Renderer rend in gridHighlight.GetComponentsInChildren<Renderer>())
+        {
+            rend.enabled = false;
+        }
+        ProceduralShapes.BuildCornerFrame(gridHighlight, gridHighlightFrameSize, color: Color.green);
     }
     // Movement is client-authoritative, so both the speed modifier and the
     // stagger's movement lock have to be applied here on the owning client,
@@ -1046,6 +1092,18 @@ public abstract class CharacterBase: Health
         {
             bomb.SetLeavesLingeringFire(bombFireLingerDuration, bombFireTickInterval);
         }
+
+        // Tutorial full-control flow (see LevelEventTrigger.LeftBombBlastRadius):
+        // only levels that actually author that trigger hold the fuse open -
+        // every other solo level keeps the normal timer-based explosion.
+        Network_Manager manager = Network_Manager.singleton as Network_Manager;
+        if (manager != null && manager.SoloModeActive && manager.CurrentSoloLevel != null
+            && manager.CurrentSoloLevel.Events.Exists(e => e.Trigger == LevelEventTrigger.LeftBombBlastRadius))
+        {
+            bomb.HoldFuse();
+            manager.TutorialBomb = bomb;
+        }
+
         NetworkServer.Spawn(bomb.gameObject);
         // Already server-side here (unlike movement above) - set directly,
         // no Command round-trip needed. Only reached past the occupied-cell

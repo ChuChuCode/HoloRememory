@@ -1,6 +1,7 @@
 using System.Collections;
 using UnityEngine;
 using Mirror;
+using HR.Network;
 
 namespace HR.Map{
 // Periodically flies this (single, reused) supply marker across the map -
@@ -56,6 +57,19 @@ public class SupplyRun : NetworkBehaviour
         idlePosition = transform.position;
         if (!isServer) return;
         if (!IsConfigValid()) return;
+        // Solo levels can opt out (see LevelConfig.EnableSupplyRun) - a
+        // scripted tutorial beat doesn't want a random airdrop interrupting
+        // it. Multiplayer rooms have their own equivalent toggle instead
+        // (see GameSettings.SupplyRunEnabled, set on the Create Room screen).
+        Network_Manager manager = Network_Manager.singleton as Network_Manager;
+        if (manager != null && manager.SoloModeActive)
+        {
+            if (manager.CurrentSoloLevel != null && !manager.CurrentSoloLevel.EnableSupplyRun) return;
+        }
+        else if (GameSettings.Instance != null && !GameSettings.Instance.SupplyRunEnabled)
+        {
+            return;
+        }
         StartCoroutine(RunLoop());
     }
 

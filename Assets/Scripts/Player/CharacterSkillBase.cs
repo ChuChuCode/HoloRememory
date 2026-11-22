@@ -2,6 +2,7 @@ using System.Collections;
 using UnityEngine;
 using Mirror;
 using HR.UI;
+using HR.Story;
 
 namespace HR.Object.Player{
 // Base for every character's active skill. Gated by SP, which passively
@@ -119,6 +120,10 @@ public abstract class CharacterSkillBase : NetworkBehaviour
         // this on owner, not on this component) - server-authoritative
         // check, doesn't rely on the client having honored it.
         if (owner != null && owner.isInputLocked) return;
+        // Solo Mode tutorial beats (see LevelEvent.SetsInputRestriction) -
+        // skill use isn't part of either restricted mode, so it's blocked
+        // under both, only allowed once the restriction clears back to None.
+        if (owner != null && owner.InputRestriction != TutorialInputRestriction.None) return;
         StartCoroutine(ActivateAfterWindUp());
     }
     // WindUpTime is 0 for every P0 skill, so this resolves immediately today.

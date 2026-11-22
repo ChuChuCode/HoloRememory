@@ -1,4 +1,4 @@
-Key,Id,Chinese (Traditional)(zh-TW),English(en),Japanese(ja),Korean(ko)
+Key,Id,Chinese (Traditional)(zh-TW),English(en),Japanese(ja),Korean(ko),Shared Comments,Chinese (Traditional)(zh-TW) Comments,English(en) Comments,Japanese(ja) Comments,Korean(ko) Comments
 "language_name",3585831067648,"語言","Language","言語","언어"
 "language_native_name",15292875923456,"繁體中文","English","日本語","한국어"
 "press_any_key",23337194479616,"按任意鍵繼續","PRESS ANY KEY","何かキーを押してください","아무 키나 누르세요"
@@ -76,3 +76,8 @@ Key,Id,Chinese (Traditional)(zh-TW),English(en),Japanese(ja),Korean(ko)
 "keybind_press_any_key",4744694696239112,"Press key","Press key","Press key","Press key"
 "keybind_duplicate_warning",4744694696239113,"In use","In use","In use","In use"
 "keybind_reset_button",4744694696239114,"Reset to Default","Reset to Default","Reset to Default","Reset to Default"
+"chat_player_joined",,"{0} 已進入房間","{0} has entered the room","{0}が入室しました","{0}님이 입장했습니다"
+"chat_player_left",,"{0} 已離開房間","{0} has left the room","{0}が退室しました","{0}님이 퇴장했습니다"
+"lobby_supply_run_label",,"補給","Supply","補給","보급"
+"lobby_supply_run_on",,"開","On","オン","켜짐"
+"lobby_supply_run_off",,"關","Off","オフ","꺼짐"

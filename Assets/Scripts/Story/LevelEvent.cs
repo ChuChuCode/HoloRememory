@@ -19,7 +19,53 @@ public enum LevelEventTrigger
     PlacedBomb,
     UsedSkill,
     PickedUpItem,
+    // Fires once the solo player's current grid cell matches the most
+    // recently destroyed DestructibleBlock's cell (see
+    // Network_Manager.LastDestroyedBlockCoord, set by DestructibleBlock.Break()
+    // regardless of game mode) - "walk onto the block you just blew up",
+    // as opposed to PickedUpItem above which needs an item to have dropped
+    // there and actually be collected. TriggerValue is unused.
+    ReachedBlockPosition,
+    // Fires once the solo player has placed a bomb that's being held open for
+    // tutorial control (see BombBase.HoldFuse / CharacterBase.CmdSpawnBomb -
+    // only levels that author this trigger hold the fuse at all) and has
+    // walked outside every cell that bomb's blast would hit (including its
+    // own cell). Detonating purely on a timer would mean the player can't
+    // actually control when it goes off, so for a level that wants "you must
+    // walk away before it explodes" to be a real, literal rule, this is the
+    // trigger that enforces it - as a side effect of becoming true, it also
+    // detonates the held bomb right then (see Network_Manager.IsEventTriggered),
+    // the same way ReachedBlockPosition cleans up its own marker as a side
+    // effect. TriggerValue is unused.
+    LeftBombBlastRadius,
+    // Fires once the solo player's current grid cell matches
+    // Network_Manager.ApproachWaypointCoord, set by ShowApproachWaypoint -
+    // deliberately a SEPARATE trigger/field from ReachedBlockPosition above,
+    // even though both are "walk onto this one tile": the two markers can be
+    // targeting different levels of progress at different sections of the
+    // same level, and sharing one trigger meant whichever event with that
+    // trigger got checked first that tick (MonitorLevelEvents evaluates
+    // every remaining event every frame, not strictly in list order) could
+    // fire using the OTHER marker's stale coordinate the moment it happened
+    // to match - e.g. reaching the approach marker also satisfied the
+    // level's own final "reached the exit" completion check in the same
+    // tick, ending the level immediately. TriggerValue is unused.
+    ReachedApproachWaypoint,
     // TODO: add more trigger types (score, position, etc.) as needed.
+}
+
+// Restricts which inputs CharacterBase will actually act on - lets a Solo
+// Mode tutorial beat force "only moving works right now" or "only the bomb
+// button works right now" instead of the player being free to do
+// everything the moment isInputLocked lifts (see LevelEvent.
+// SetsInputRestriction/InputRestrictionValue below, and CharacterBase.
+// InputRestriction). None = no restriction beyond whatever isInputLocked/
+// isSkillLocked already enforce - the default for every non-tutorial level.
+public enum TutorialInputRestriction
+{
+    None,
+    MovementOnly,
+    BombOnly,
 }
 
 public enum LevelEventAction
@@ -44,6 +90,26 @@ public enum LevelEventAction
     // played BEFORE ending the match, instead of needing a second event on
     // the same trigger and relying on list-order to sequence them.
     CompleteLevel,
+    // Spawns a TutorialWaypointMarker next to the (single, tutorial-only)
+    // DestructibleBlock in the scene - found automatically, no authored
+    // position needed - and points LevelEventTrigger.ReachedBlockPosition
+    // at that spot instead of the block's own cell, so a later event can
+    // fire once the player actually walks over to approach the block
+    // (DestructibleBlock.Break() re-points it at the block's own former
+    // cell once it's destroyed, for the "walk to the exit" beat after).
+    ShowApproachWaypoint,
+    // Finds the bomb the solo player just placed (Network_Manager.TutorialBomb,
+    // only ever set when the level authors a LeftBombBlastRadius trigger) and
+    // drops a TutorialWaypointMarker one tile past its blast range, in
+    // whichever cardinal direction is clear first - "run here to be safe",
+    // found automatically the same way ShowApproachWaypoint finds its own
+    // spot, no authored position needed.
+    ShowSafeZoneWaypoint,
+    // No-op. For an event whose entire purpose is its OWN trigger's side
+    // effect (LeftBombBlastRadius detonates the held bomb the instant it
+    // becomes true) rather than anything the Action should additionally do -
+    // every LevelEvent still needs some Action value, this is that value.
+    None,
     // TODO: add more action types as needed.
 }
 
@@ -66,5 +132,16 @@ public class LevelEvent
     public string ControlName;
     public string PromptTextKey;
     public float PromptDuration = 2.5f;
+    // Optional - when true, firing THIS event also sets every solo player's
+    // CharacterBase.InputRestriction to InputRestrictionValue, as a direct
+    // consequence of this specific beat. Deliberately part of the event
+    // itself rather than a separate LevelEvent sharing the same trigger -
+    // MonitorLevelEvents evaluates every remaining event every frame, not
+    // strictly in authored order (see LevelEventTrigger.ReachedApproachWaypoint's
+    // own comment for a case where that already caused a bug), so a
+    // separate event would have no reliable guarantee of firing before or
+    // after this one in the same tick.
+    public bool SetsInputRestriction;
+    public TutorialInputRestriction InputRestrictionValue;
 }
 }

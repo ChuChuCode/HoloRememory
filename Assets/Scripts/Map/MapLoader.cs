@@ -101,6 +101,15 @@ public class MapLoader : MonoBehaviour
             case '.':
                 break;
 
+            case 'E':
+                // Open floor (same as '.') that also marks an explicit exit
+                // position - see ExitMarker's own comment. No GridCell, so
+                // it's freely walkable exactly like plain floor.
+                GameObject exitObj = new GameObject("ExitMarker", typeof(ExitMarker));
+                exitObj.transform.SetParent(transform);
+                exitObj.transform.position = floorPos;
+                break;
+
             case '#':
                 Instantiate(palette.WallPrefab, BlockPosition(palette.WallPrefab, floorPos), Quaternion.identity, transform);
                 break;

@@ -19,8 +19,19 @@ MonoBehaviour:
   UnlockCost: 0
   RequiredLevelId:
   WinCondition: 0
+  EnableSupplyRun: 0
   IntroDialogue: {fileID: 11400000, guid: d0dc2bddeac34b69af5fb892d2b75419, type: 2}
   Events:
+  - Trigger: 1
+    TriggerValue: 0
+    Action: 4
+    Dialogue: {fileID: 0}
+    SpawnCount: 1
+    ControlName:
+    PromptTextKey:
+    PromptDuration: 2.5
+    SetsInputRestriction: 1
+    InputRestrictionValue: 1
   - Trigger: 1
     TriggerValue: 1
     Action: 2
@@ -29,23 +40,43 @@ MonoBehaviour:
     ControlName: upArrow
     PromptTextKey: story_tutorial_move
     PromptDuration: 3
-  - Trigger: 4
+  - Trigger: 11
     TriggerValue: 0
-    Action: 2
-    Dialogue: {fileID: 0}
+    Action: 0
+    Dialogue: {fileID: 11400000, guid: 2605c79aeb9f45efa64f13138a47ba8c, type: 2}
     SpawnCount: 1
-    ControlName: space
-    PromptTextKey: story_tutorial_bomb
-    PromptDuration: 3
+    ControlName:
+    PromptTextKey:
+    PromptDuration: 2.5
+    SetsInputRestriction: 1
+    InputRestrictionValue: 2
   - Trigger: 6
     TriggerValue: 0
-    Action: 2
+    Action: 0
+    Dialogue: {fileID: 11400000, guid: be23d58f94b24f3499dd2cab24cc6ab4, type: 2}
+    SpawnCount: 1
+    ControlName:
+    PromptTextKey:
+    PromptDuration: 2.5
+    SetsInputRestriction: 1
+    InputRestrictionValue: 1
+  - Trigger: 6
+    TriggerValue: 0
+    Action: 5
     Dialogue: {fileID: 0}
     SpawnCount: 1
     ControlName:
-    PromptTextKey: story_tutorial_item
-    PromptDuration: 3
-  - Trigger: 8
+    PromptTextKey:
+    PromptDuration: 2.5
+  - Trigger: 10
+    TriggerValue: 0
+    Action: 0
+    Dialogue: {fileID: 11400000, guid: 65ff22c292614eff8b7646882dec3203, type: 2}
+    SpawnCount: 1
+    ControlName:
+    PromptTextKey:
+    PromptDuration: 2.5
+  - Trigger: 9
     TriggerValue: 0
     Action: 3
     Dialogue: {fileID: 11400000, guid: 81b43daa26e84d4eafcc8ed15d4f0306, type: 2}
@@ -53,3 +84,5 @@ MonoBehaviour:
     ControlName:
     PromptTextKey:
     PromptDuration: 2.5
+    SetsInputRestriction: 1
+    InputRestrictionValue: 0

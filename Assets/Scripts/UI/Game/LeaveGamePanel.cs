@@ -50,6 +50,21 @@ public class LeaveGamePanel : MonoBehaviour
     {
         if (NetworkServer.active)
         {
+            if (Manager.SoloModeActive)
+            {
+                // Same "expected disconnect, land on Level Select" sequence
+                // Network_Manager.EndMatchAfterDelay() uses for a natural solo
+                // win/loss - leaving mid-level via Esc isn't a win/loss, but it
+                // should still go back to Level Select, not the multiplayer Lobby
+                // (Solo is always host+client on the same machine, so this is
+                // the branch a solo Esc-leave actually takes).
+                ModeSelectPanel.ReturnToGameUI = true;
+                ModeSelectPanel.ReturnToLevelSelect = true;
+                Manager.SoloModeActive = false;
+                Manager.CurrentSoloLevel = null;
+                Manager.StopHost();
+                return;
+            }
             // Host leaving mid-match ends the match for the whole room and
             // brings everyone back to the Lobby together (same as a normal
             // match end) instead of tearing down the session - the server

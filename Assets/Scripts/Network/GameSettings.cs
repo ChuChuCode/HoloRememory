@@ -30,6 +30,12 @@ public class GameSettings : NetworkBehaviour
 
     [SyncVar(hook = nameof(OnTimeLimitChanged))] public float TimeLimit = 180f;
 
+    // Multiplayer's equivalent of LevelConfig.EnableSupplyRun - whether
+    // SupplyRun.cs's airdrop should run at all for this room. Solo levels
+    // read their own LevelConfig flag instead (see SupplyRun.Start()); this
+    // one's for PvP, synced the same way Mode/TimeLimit are.
+    [SyncVar(hook = nameof(OnSupplyRunEnabledChanged))] public bool SupplyRunEnabled = true;
+
     // Shared by the Lobby's own display (LobbyController.UpdateTimeLimitText)
     // and the Create Room screen's picker (SteamLobby.PopulateTimeLimitDropdown)
     // so both always agree on how a given value reads.
@@ -71,6 +77,11 @@ public class GameSettings : NetworkBehaviour
         {
             TimeLimit = Network_Manager.PendingInitialTimeLimit.Value;
             Network_Manager.PendingInitialTimeLimit = null;
+        }
+        if (Network_Manager.PendingInitialSupplyRunEnabled.HasValue)
+        {
+            SupplyRunEnabled = Network_Manager.PendingInitialSupplyRunEnabled.Value;
+            Network_Manager.PendingInitialSupplyRunEnabled = null;
         }
     }
     public GameModeConfig CurrentConfig()
@@ -142,6 +153,23 @@ public class GameSettings : NetworkBehaviour
     public void CmdSetMap(string mapName)
     {
         MapName = mapName;
+    }
+
+    void OnSupplyRunEnabledChanged(bool oldValue, bool newValue)
+    {
+        if (SceneManager.GetActiveScene().name == "Lobby_Scene" && LobbyController.Instance != null)
+        {
+            LobbyController.Instance.UpdateSupplyRunText();
+        }
+    }
+
+    // Supply run toggle is host-only to pick (LobbyController.change_supply_run
+    // gates on NetworkServer.active before calling this), but synced so
+    // every client's UI reflects the current pick.
+    [Command(requiresAuthority = false)]
+    public void CmdSetSupplyRunEnabled(bool value)
+    {
+        SupplyRunEnabled = value;
     }
 
     // Set by Network_Manager once, right after every character for a match
