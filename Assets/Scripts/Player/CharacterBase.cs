@@ -13,6 +13,7 @@ using HR.Object.Skill;
 using HR.Map;
 using HR.Network.Select;
 using HR.Story;
+using HR.Save;
 
 namespace HR.Object.Player{
 // [RequireComponent(typeof(NavMeshAgent))]
@@ -138,10 +139,25 @@ public abstract class CharacterBase: Health
     [SerializeField] float mountRideHeight = 0.3f;
     MountData currentMount;
     float mountSpeedModifier;
+    // Miko's Blaze lava - set/cleared by LingeringFire.Update() purely off
+    // "is this character standing in my cell right now" each tick, so it's
+    // always exactly in sync with actual contact: stepping off (or the fire
+    // itself expiring/being destroyed - see LingeringFire.OnDestroy) clears
+    // it immediately, never a timed debuff that outlives the fire. SyncVar
+    // so the OWNING client (who actually applies EffectiveMoveSpeed in its
+    // own FixedUpdate - movement is client-authoritative) sees it, even
+    // though the server is what decides it via LingeringFire's grid check.
+    [SyncVar] bool isSlowedByLava;
+    [SerializeField] float lavaSlowMultiplier = 0.5f;
+    public void SetSlowedByLava(bool slowed)
+    {
+        isSlowedByLava = slowed;
+    }
     // What FixedUpdate actually drives movement with - moveSpeed alone
-    // doesn't reflect a mount's speed bonus/penalty, so anything displaying
-    // "current speed" (LocalPlayerHUD) should read this, not moveSpeed.
-    public float EffectiveMoveSpeed => Mathf.Max(0f, moveSpeed + mountSpeedModifier);
+    // doesn't reflect a mount's speed bonus/penalty or standing in lava, so
+    // anything displaying "current speed" (LocalPlayerHUD) should read
+    // this, not moveSpeed.
+    public float EffectiveMoveSpeed => Mathf.Max(0f, (moveSpeed + mountSpeedModifier) * (isSlowedByLava ? lavaSlowMultiplier : 1f));
     bool isBombImmune;
     GameObject mountVisualInstance;
     // Client-local mirror of "is currently mounted" - the elevated ride
@@ -217,6 +233,10 @@ public abstract class CharacterBase: Health
     public override void OnStartAuthority()
     {
         Manager.LocalPlayerObject?.CmdSetMatchLoaded();
+        // Once per match per character (this fires exactly once for this
+        // freshly-spawned object, not again on respawn within the same
+        // match) - personal career stats, see SaveSystem.RecordMatchPlayed.
+        SaveSystem.Instance?.RecordMatchPlayed(CharacterID);
     }
     protected virtual void OnEnable()
     {
@@ -362,6 +382,11 @@ public abstract class CharacterBase: Health
         // happened to run out.
         TargetClearDebuffs(connectionToClient);
         RpcStopDebuffFlash();
+        // Personal stats (see SaveSystem.RecordDeath) - every life lost, not
+        // just final elimination. This runs server-side, so the owning
+        // client (whose own local save it actually is) needs telling, same
+        // reasoning as TargetClearDebuffs above.
+        TargetRecordDeath(connectionToClient);
         lives -= 1;
         if (lives > 0)
         {
@@ -370,6 +395,24 @@ public abstract class CharacterBase: Health
             return;
         }
         base.OnHealthDepleted(); // sets isDead = true -> Death() via the hook
+    }
+    // Sudden Death's falling blocks (see Network_Manager's sudden-death
+    // routine / FallingBlock) call this instead of HealthDamage - the whole
+    // point of Sudden Death is to force the match to actually conclude once
+    // the timer runs out, so getting caught under a falling block is a real
+    // out regardless of remaining lives (MultiLife included), not just one
+    // more life spent. Skips OnHealthDepleted's respawn branch entirely and
+    // goes straight to permanent elimination.
+    [Server]
+    public void EliminateInstantly()
+    {
+        if (isDead) return;
+        TargetClearDebuffs(connectionToClient);
+        RpcStopDebuffFlash();
+        TargetRecordDeath(connectionToClient);
+        lives = 0;
+        currentHealth = 0;
+        isDead = true; // Set_Dead hook -> Death() on every peer, same as a normal elimination
     }
     IEnumerator RespawnAfterDelay()
     {
@@ -621,7 +664,11 @@ public abstract class CharacterBase: Health
         bombAmount -= 1;
         LocalPlayerHUD.Instance?.Refresh(this);
         CmdSpawnBomb();
-        
+        // Optimistic, same spirit as bombAmount above - counts the attempt,
+        // not confirmed placement (CmdSpawnBomb can still reject an
+        // occupied cell and refund). Personal stats, not worth a round trip
+        // over.
+        SaveSystem.Instance?.RecordBombPlaced();
     }
     /// Minimap Method
     // public void Set_Destination(Vector3 position,bool SpawnParticle)
@@ -842,6 +889,24 @@ public abstract class CharacterBase: Health
         yield return new WaitForSeconds(duration);
         controlsReversed = false;
         reverseControlsRoutine = null;
+    }
+    // Called the instant health hits 0 (see OnHealthDepleted) - records one
+    // death to this player's own local save (SaveSystem is per-machine, not
+    // networked, so only the owning client can act on it).
+    [TargetRpc]
+    void TargetRecordDeath(NetworkConnection target)
+    {
+        SaveSystem.Instance?.RecordDeath();
+    }
+    // Called by DestructibleBlock.Break(destroyedBy) - same "server decided
+    // it, owning client's local save has to record it" reasoning as
+    // TargetRecordDeath above. Public: DestructibleBlock lives in a
+    // different namespace/assembly area (HR.Map) and calls this directly
+    // rather than going through a Command round-trip it doesn't need.
+    [TargetRpc]
+    public void TargetRecordBlockDestroyed(NetworkConnection target)
+    {
+        SaveSystem.Instance?.RecordBlockDestroyed();
     }
     // Called the instant health hits 0 (see OnHealthDepleted) - stops
     // whichever debuff coroutine is running on the owning client and resets

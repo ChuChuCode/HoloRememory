@@ -287,6 +287,26 @@ public class BombBase : NetworkBehaviour
 
     bool hasExploded = false;
 
+    // Removes this bomb without detonating it - e.g. Kronii's Time Rewind
+    // clearing the 3x3 area she lands in, so an armed bomb there doesn't
+    // just trade "can't land here, it's occupied" for "landed here, about
+    // to explode". Same bomb-count refund SpawnExplosion gives, just skips
+    // every explosion-segment/chain-reaction/DropItem side effect those go
+    // through - this should only ever make the area safer, never act like
+    // a second detonation.
+    [Server]
+    public void Defuse()
+    {
+        if (hasExploded) return;
+        hasExploded = true;
+
+        NetworkServer.Destroy(gameObject);
+        if (Owned != null && countsTowardBombLimit)
+        {
+            Owned.RefundBomb();
+        }
+    }
+
     [ServerCallback]
     public virtual void SpawnExplosion()
     {
@@ -384,7 +404,7 @@ public class BombBase : NetworkBehaviour
                     // is immediately safe to walk into instead of making
                     // players wait out a hit window for a tile with nothing
                     // left to explode.
-                    cell.GetComponent<DestructibleBlock>().Break();
+                    cell.GetComponent<DestructibleBlock>().Break(Owned);
                     return;
                 }
 

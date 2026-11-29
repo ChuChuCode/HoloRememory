@@ -38,7 +38,13 @@ public abstract class CharacterSkillBase : NetworkBehaviour
     public float SkillEnergy => skillEnergy;
     public float MaxSkillEnergy => data != null ? data.MaxEnergy : 10f;
     public float Cost => data != null ? data.Cost : MaxSkillEnergy;
-    public bool IsSkillReady => skillEnergy >= Cost;
+    // Cooldown-type skills never touch skillEnergy at all - gated purely by
+    // Time.time vs cooldownReadyTime instead. SyncVar for the same reason
+    // skillEnergy is: a remote (non-host) client's own copy would otherwise
+    // never reflect when this actually clears.
+    [SyncVar] protected float cooldownReadyTime = 0f;
+    bool IsCooldownType => data != null && data.ResourceType == SkillResourceType.Cooldown;
+    public bool IsSkillReady => IsCooldownType ? Time.time >= cooldownReadyTime : skillEnergy >= Cost;
     // Solo Mode tutorial-trigger flag (see LevelEventTrigger.UsedSkill) -
     // read via CharacterBase.SkillComponent.TutorialUsedSkill.
     [SyncVar] public bool TutorialUsedSkill;
@@ -52,9 +58,13 @@ public abstract class CharacterSkillBase : NetworkBehaviour
     {
         // SyncVar hooks only fire on change - push the resting 0/Max state
         // once up front so the HUD bar isn't just blank until the first
-        // regen tick.
+        // regen tick. A Cooldown-type skill has no SyncVar hook to piggyback
+        // on at all (see LateUpdate below), so this just seeds the bar as
+        // "fully ready" - CooldownSeconds/CooldownSeconds.
         if (!isLocalPlayer) return;
-        SkillEnergyUI.instance?.InitSkillEnergy(skillEnergy, MaxSkillEnergy);
+        float barMax = IsCooldownType ? data.CooldownSeconds : MaxSkillEnergy;
+        float barCurrent = IsCooldownType ? barMax : skillEnergy;
+        SkillEnergyUI.instance?.InitSkillEnergy(barCurrent, barMax);
         SkillEnergyUI.instance?.SetSkillInfo(
             data != null ? data.SkillName : "",
             data != null ? data.Description : "",
@@ -69,11 +79,11 @@ public abstract class CharacterSkillBase : NetworkBehaviour
     // isDead/respawn once unlocked (SP already persists across respawn,
     // same as before this rework), and just naturally stops growing once
     // AddSkillEnergy's own clamp hits MaxSkillEnergy - no need to gate
-    // that here.
+    // that here. Cooldown-type skills skip this entirely - no SP to regen.
     [ServerCallback]
     void Update()
     {
-        if (data == null || data.RegenInterval <= 0f) return;
+        if (data == null || IsCooldownType || data.RegenInterval <= 0f) return;
         if (owner != null && owner.isInputLocked) return;
         AddSkillEnergy((data.RegenAmount / data.RegenInterval) * Time.deltaTime);
     }
@@ -81,6 +91,16 @@ public abstract class CharacterSkillBase : NetworkBehaviour
     {
         if (!isLocalPlayer) return;
         SkillEnergyUI.instance?.UpdateSkillEnergy(newValue);
+    }
+    // Local-only HUD feedback for a Cooldown-type skill - same Bar widget
+    // the SP version uses (SkillEnergyUI.EnergyBar), just fed time-until-
+    // ready instead of SP, since there's no "value changed" SyncVar hook to
+    // piggyback on the way OnSkillEnergyChanged does for SP.
+    void LateUpdate()
+    {
+        if (!isLocalPlayer || !IsCooldownType) return;
+        float remaining = Mathf.Max(0f, cooldownReadyTime - Time.time);
+        SkillEnergyUI.instance?.UpdateSkillEnergy(data.CooldownSeconds - remaining);
     }
 
     // Server-only, clamped to MaxSkillEnergy. Called every frame by this
@@ -134,13 +154,21 @@ public abstract class CharacterSkillBase : NetworkBehaviour
         float windUpTime = data != null ? data.WindUpTime : 0f;
         if (windUpTime > 0f) yield return new WaitForSeconds(windUpTime);
 
-        // SP is only spent if the skill actually happened - e.g. Korone's
-        // Jump can be aimed at a blocked cell, and a wasted attempt like that
-        // shouldn't cost anything. Spends just Cost, not the whole bar -
-        // any leftover keeps counting toward the next activation.
+        // The resource is only spent if the skill actually happened - e.g.
+        // Korone's Jump can be aimed at a blocked cell, and a wasted attempt
+        // like that shouldn't cost anything.
         if (Activate())
         {
-            skillEnergy = Mathf.Max(0f, skillEnergy - Cost);
+            if (IsCooldownType)
+            {
+                cooldownReadyTime = Time.time + data.CooldownSeconds;
+            }
+            else
+            {
+                // Spends just Cost, not the whole bar - any leftover keeps
+                // counting toward the next activation.
+                skillEnergy = Mathf.Max(0f, skillEnergy - Cost);
+            }
             // Solo Mode tutorial-trigger flag (see LevelEventTrigger.
             // UsedSkill) - set once and never cleared, only on an actual
             // (non-wasted) activation. Already server-side here, no Command

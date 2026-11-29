@@ -28,6 +28,13 @@ public class Network_Manager : NetworkManager
     public List<CharacterSelectComponent> characterSelectComponentsList = new List<CharacterSelectComponent>();
     [Header("Map Component")]
     public List<MapConfig> mapConfigList = new List<MapConfig>();
+    [Header("Sudden Death")]
+    // See StartSuddenDeath/SuddenDeathRoutine below - must be a real
+    // NetworkIdentity prefab (FallingBlock : NetworkBehaviour), not a
+    // runtime-built GameObject, so remote clients in actual multiplayer
+    // can replicate it correctly.
+    [SerializeField] GameObject FallingBlockPrefab;
+    [SerializeField] float suddenDeathTickInterval = 0.2f;
     [Header("Solo Mode")]
     // Auto-loaded from Assets/Resources/Data/Level, same pattern as
     // characterSelectComponentsList/mapConfigList above.
@@ -505,9 +512,82 @@ public class Network_Manager : NetworkManager
         if (CurrentSoloLevel.WinCondition != LevelWinCondition.ClearAllMinions) return;
         if (Minion_List.Count == 0) EndMatch();
     }
-    // Called by CheckGameOver() (last one standing) or LocalPlayerInfo (time
-    // ran out - a draw). Either way, pause 5s before returning to the lobby
-    // so the ending actually registers, even without a win/loss screen yet.
+    // Called by LocalPlayerInfo once the match timer reaches 0, INSTEAD OF
+    // ending the match directly - the map seals itself off ring by ring
+    // from the outside in (see SuddenDeathRoutine) until either only one
+    // player's left standing (CheckGameOver's own EndMatch() call wins that
+    // race - safe, EndMatch() already guards against a second call) or the
+    // whole map's been swept, at which point SuddenDeathRoutine itself
+    // calls EndMatch() as a draw.
+    bool suddenDeathStarted;
+    public void StartSuddenDeath()
+    {
+        if (suddenDeathStarted || matchEnding) return;
+        suddenDeathStarted = true;
+        StartCoroutine(SuddenDeathRoutine());
+    }
+    IEnumerator SuddenDeathRoutine()
+    {
+        if (FallingBlockPrefab == null || !GridManager.Instance.TryGetBounds(out int minX, out int maxX, out int minZ, out int maxZ))
+        {
+            EndMatch();
+            yield break;
+        }
+
+        // TryGetBounds' own extent IS the existing permanent border wall -
+        // shrink one cell in before starting the sweep, rather than
+        // spending the first tick re-sealing a ring that's already wall
+        // (harmless either way, DropFallingBlock below skips an existing
+        // Wall cell, but there's nothing to gain from visiting it).
+        minX++; maxX--; minZ++; maxZ--;
+
+        while (minX <= maxX && minZ <= maxZ && !matchEnding)
+        {
+            // Walk this ring's perimeter once around: top edge left->right,
+            // right edge top->bottom, bottom edge right->left, left edge
+            // bottom->top - the maxZ>minZ/maxX>minX guards stop a
+            // degenerate single-row or single-column ring from visiting
+            // its own corners twice.
+            List<Vector2Int> ring = new List<Vector2Int>();
+            for (int x = minX; x <= maxX; x++) ring.Add(new Vector2Int(x, minZ));
+            for (int z = minZ + 1; z <= maxZ; z++) ring.Add(new Vector2Int(maxX, z));
+            if (maxZ > minZ)
+            {
+                for (int x = maxX - 1; x >= minX; x--) ring.Add(new Vector2Int(x, maxZ));
+            }
+            if (maxX > minX)
+            {
+                for (int z = maxZ - 1; z > minZ; z--) ring.Add(new Vector2Int(minX, z));
+            }
+
+            foreach (Vector2Int coord in ring)
+            {
+                if (matchEnding) break;
+                DropFallingBlock(coord);
+                yield return new WaitForSeconds(suddenDeathTickInterval);
+            }
+
+            minX++; maxX--; minZ++; maxZ--;
+        }
+
+        EndMatch();
+    }
+    // Whatever's already standing in this cell (Destructible, Bomb, ...) is
+    // left as-is - the FallingBlock just drops straight on top of it. Only
+    // skipped if it's already a sealed Wall (nothing to gain from stacking
+    // another one on top of itself).
+    void DropFallingBlock(Vector2Int coord)
+    {
+        if (GridManager.Instance.TryGetCell(coord, out GridCell cell) && cell.type == CellType.Wall) return;
+
+        Vector3 pos = GridManager.Instance.GridToWorld(coord);
+        GameObject block = Instantiate(FallingBlockPrefab, pos, Quaternion.identity);
+        NetworkServer.Spawn(block);
+    }
+    // Called by CheckGameOver() (last one standing) or SuddenDeathRoutine
+    // (whole map swept, nobody left wins it before then - a draw). Either
+    // way, pause 5s before returning to the lobby so the ending actually
+    // registers, even without a win/loss screen yet.
     public void EndMatch()
     {
         if (matchEnding) return;
@@ -560,6 +640,13 @@ public class Network_Manager : NetworkManager
     // for a frozen/very slow client.
     IEnumerator WaitForAllPlayersLoadedThenStartMatch()
     {
+        // Disarms LocalPlayerInfo's timer-expiry check for the whole setup
+        // window below (player-load wait, fade, intro dialogue) - otherwise
+        // it's comparing against the PREVIOUS match's matchCountdownEndTime
+        // (this object survives across matches) and reads as already
+        // expired before this match's own countdown has even been set.
+        if (GameSettings.Instance != null) GameSettings.Instance.MatchTimerArmed = false;
+
         float elapsed = 0f;
         const float timeout = 20f;
         while (elapsed < timeout && PlayersInfoList.Exists(p => !p.MatchLoaded))
@@ -592,6 +679,7 @@ public class Network_Manager : NetworkManager
         if (GameSettings.Instance != null)
         {
             GameSettings.Instance.matchCountdownEndTime = NetworkTime.time + matchStartLockDuration;
+            GameSettings.Instance.MatchTimerArmed = true;
         }
         StartCoroutine(UnlockInputAfterMatchStart());
         if (SoloModeActive) StartCoroutine(MonitorLevelEvents());

@@ -1,6 +1,7 @@
 using Mirror;
 using UnityEngine;
 using HR.Network;
+using HR.Object.Player;
 
 namespace HR.Map{
 [RequireComponent(typeof(GridCell))]
@@ -18,12 +19,17 @@ public class DestructibleBlock : NetworkBehaviour
     [Range(0f, 1f)] [SerializeField] float mountDropChance = 0.05f;
 
     // SP no longer comes from destroying blocks - it passively regenerates
-    // over time instead (see CharacterSkillBase.RegenRoutine), so this no
-    // longer needs to know who broke it.
+    // over time instead (see CharacterSkillBase.RegenRoutine). destroyedBy
+    // is optional (null for a chain reaction with no clear single owner,
+    // or any other call site that doesn't track it) and is only used to
+    // credit a personal stat (SaveSystem.RecordBlockDestroyed) - nothing
+    // else here depends on it.
     [Server]
-    public void Break()
+    public void Break(CharacterBase destroyedBy = null)
     {
         Vector2Int coord = GridManager.Instance.WorldToGrid(transform.position);
+
+        if (destroyedBy != null) destroyedBy.TargetRecordBlockDestroyed(destroyedBy.connectionToClient);
 
         if (mountPrefabs != null && mountPrefabs.Length > 0 && Random.value < mountDropChance)
         {

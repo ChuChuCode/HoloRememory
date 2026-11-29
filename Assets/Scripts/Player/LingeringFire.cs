@@ -28,7 +28,12 @@ public class LingeringFire : NetworkBehaviour
     Vector2Int cell;
     bool isActive;
     MeshRenderer meshRenderer;
-    Dictionary<CharacterBase, float> nextHitTime = new();
+    // Players just get slowed (see CharacterBase.SetSlowedByLava) instead of
+    // damaged - tracked here (not a per-target cooldown like minions below)
+    // so OnDestroy can find everyone still standing in this fire and clear
+    // their slow the instant it goes away, instead of leaving them stuck
+    // slowed with nothing left to un-set it.
+    readonly HashSet<CharacterBase> slowedCharacters = new();
     Dictionary<Minion, float> nextHitTimeMinion = new();
 
     // Set right after Instantiate, before NetworkServer.Spawn - same timing
@@ -73,9 +78,13 @@ public class LingeringFire : NetworkBehaviour
         if (meshRenderer != null) meshRenderer.enabled = true;
     }
 
-    // Grid-based, same center-of-mass check as ExplosionSegment - a
-    // per-target cooldown (not a permanent HashSet) is what lets this deal
-    // damage more than once over its lifetime.
+    // Grid-based, same center-of-mass check as ExplosionSegment. Minions
+    // still take repeated damage on a per-target cooldown; a player just
+    // gets slowed for as long as they're actually standing in the cell -
+    // computed fresh every tick off real contact, not a timed debuff, so
+    // stepping out (or isDead - a character who died mid-slow should still
+    // get cleared, not left stuck slowed on respawn) drops out of
+    // slowedCharacters and un-slows immediately.
     [ServerCallback]
     void Update()
     {
@@ -86,11 +95,16 @@ public class LingeringFire : NetworkBehaviour
 
         foreach (CharacterBase character in manager.Player_List)
         {
-            if (character.isDead) continue;
-            if (GridManager.Instance.WorldToGrid(character.transform.position) != cell) continue;
-            if (nextHitTime.TryGetValue(character, out float next) && Time.time < next) continue;
-            character.HealthDamage(damage);
-            nextHitTime[character] = Time.time + tickInterval;
+            bool standingIn = !character.isDead && GridManager.Instance.WorldToGrid(character.transform.position) == cell;
+            if (standingIn)
+            {
+                character.SetSlowedByLava(true);
+                slowedCharacters.Add(character);
+            }
+            else if (slowedCharacters.Remove(character))
+            {
+                character.SetSlowedByLava(false);
+            }
         }
 
         foreach (Minion minion in manager.Minion_List)
@@ -107,6 +121,19 @@ public class LingeringFire : NetworkBehaviour
     void DestroySelf()
     {
         NetworkServer.Destroy(gameObject);
+    }
+
+    // Catches every way this can go away (natural DestroySelf below, or
+    // anything else that might destroy it early) - without this, whoever
+    // was standing in it the instant it's destroyed would stay slowed
+    // forever, since nothing else is left to clear it.
+    void OnDestroy()
+    {
+        if (!isServer) return;
+        foreach (CharacterBase character in slowedCharacters)
+        {
+            if (character != null) character.SetSlowedByLava(false);
+        }
     }
 }
 }

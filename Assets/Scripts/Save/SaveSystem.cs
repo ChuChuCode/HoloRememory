@@ -91,6 +91,49 @@ public class SaveSystem : MonoBehaviour
 
     public bool IsUnlocked(string id) => Data.UnlockedIds.Contains(id);
 
+    // Personal career stats - called from wherever each event is actually
+    // decided (see CharacterBase.NormalAttack/OnHealthDepleted/
+    // OnStartAuthority, DestructibleBlock.Break). Each saves immediately,
+    // same as every other mutator here - these are infrequent, gameplay-
+    // paced events, not a hot path worth batching.
+    public void RecordBombPlaced()
+    {
+        Data.Stats.BombsPlaced++;
+        Save();
+    }
+
+    public void RecordBlockDestroyed()
+    {
+        Data.Stats.BlocksDestroyed++;
+        Save();
+    }
+
+    public void RecordDeath()
+    {
+        Data.Stats.Deaths++;
+        Save();
+    }
+
+    public void RecordMatchPlayed(int characterId)
+    {
+        Data.Stats.MatchesPlayed++;
+        Data.Stats.CharacterPlayCounts.TryGetValue(characterId, out int count);
+        Data.Stats.CharacterPlayCounts[characterId] = count + 1;
+        Save();
+    }
+
+    // Pushes the current totals (not deltas - each call just re-states
+    // where they stand now) to both global leaderboard backends. Called
+    // once per match (GameSettings.ApplyMatchFinished), not per
+    // Record*() call above - Steam explicitly rate-limits leaderboard
+    // uploads, and neither backend needs to see every single bomb/block/
+    // death individually to keep an accurate running total.
+    public void SyncStatsToCloud()
+    {
+        CloudStatsService.Instance?.SubmitStats(Data.Stats);
+        SteamStatsService.Instance?.SubmitStats(Data.Stats);
+    }
+
     byte[] ReadLocal()
     {
         try
