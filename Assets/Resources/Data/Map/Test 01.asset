@@ -18,3 +18,4 @@ MonoBehaviour:
   SceneName:
   MapFile: {fileID: 4900000, guid: 70f4ad908b614902865894f46fc61007, type: 3}
   PaletteOverride: {fileID: 0}
+  Category: 2

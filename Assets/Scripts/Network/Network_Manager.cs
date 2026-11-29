@@ -32,7 +32,7 @@ public class Network_Manager : NetworkManager
     // actually cycles through - mapConfigList itself stays unfiltered since
     // ChangeScene still needs to find a hidden map (tutorial, dev test maps)
     // by MapId when Solo Mode loads it directly.
-    public List<MapConfig> SelectableMapList => mapConfigList.FindAll(m => m != null && !m.HiddenFromMapSelect);
+    public List<MapConfig> SelectableMapList => mapConfigList.FindAll(m => m != null && m.Category == MapConfig.MapCategory.PvP);
     [Header("Sudden Death")]
     // See StartSuddenDeath/SuddenDeathRoutine below - must be a real
     // NetworkIdentity prefab (FallingBlock : NetworkBehaviour), not a
