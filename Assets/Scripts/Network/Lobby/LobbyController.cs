@@ -396,7 +396,7 @@ public class LobbyController : MonoBehaviour
     void ChangeMap(int direction)
     {
         if (GameSettings.Instance == null) return;
-        List<MapConfig> maps = Manager.mapConfigList;
+        List<MapConfig> maps = Manager.SelectableMapList;
         if (maps == null || maps.Count == 0) return;
 
         int currentIndex = maps.FindIndex(c => c.MapId == GameSettings.Instance.MapName);
@@ -414,7 +414,7 @@ public class LobbyController : MonoBehaviour
     public void UpdateMapText()
     {
         if (GameSettings.Instance == null) return;
-        List<MapConfig> maps = Manager.mapConfigList;
+        List<MapConfig> maps = Manager.SelectableMapList;
         MapConfig current = maps != null ? maps.Find(c => c.MapId == GameSettings.Instance.MapName) : null;
         RefreshMapCarousel(maps, current);
     }

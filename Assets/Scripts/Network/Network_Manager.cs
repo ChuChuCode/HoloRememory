@@ -28,6 +28,11 @@ public class Network_Manager : NetworkManager
     public List<CharacterSelectComponent> characterSelectComponentsList = new List<CharacterSelectComponent>();
     [Header("Map Component")]
     public List<MapConfig> mapConfigList = new List<MapConfig>();
+    // What the Lobby's map carousel (LobbyController.ChangeMap/UpdateMapText)
+    // actually cycles through - mapConfigList itself stays unfiltered since
+    // ChangeScene still needs to find a hidden map (tutorial, dev test maps)
+    // by MapId when Solo Mode loads it directly.
+    public List<MapConfig> SelectableMapList => mapConfigList.FindAll(m => m != null && !m.HiddenFromMapSelect);
     [Header("Sudden Death")]
     // See StartSuddenDeath/SuddenDeathRoutine below - must be a real
     // NetworkIdentity prefab (FallingBlock : NetworkBehaviour), not a

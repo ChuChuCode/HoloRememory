@@ -66,7 +66,15 @@ public class KroniiSkill : CharacterSkillBase
 
         Vector3 oldest = history[0].position;
         Vector2Int cell = GridManager.Instance.WorldToGrid(oldest);
-        if (GridManager.Instance.IsOccupied(cell) || GridManager.Instance.IsPlayerAt(cell)) return false;
+
+        // A bomb sitting exactly on the destination isn't a real blocker -
+        // ClearBombsAround below defuses it along with the rest of the 3x3
+        // (its own center is included in that sweep), same as any bomb next
+        // door. Without this carve-out, IsOccupied treated Bomb the same as
+        // Wall/Destructible and the skill just silently refused to activate
+        // whenever the rewind landed back on her own bomb.
+        bool isBombAtDest = GridManager.Instance.TryGetCell(cell, out GridCell destCell) && destCell.type == CellType.Bomb;
+        if ((!isBombAtDest && GridManager.Instance.IsOccupied(cell)) || GridManager.Instance.IsPlayerAt(cell)) return false;
 
         ClearBombsAround(cell);
 

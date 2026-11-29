@@ -28,5 +28,13 @@ public class MapConfig : ScriptableObject
     public TextAsset MapFile;
     // Optional - null uses MapLoader's own default palette.
     public MapBlockPalette PaletteOverride;
+
+    // Still auto-loaded into Network_Manager.mapConfigList (ChangeScene/
+    // MapLoader need to find it by MapId regardless), just left out of the
+    // Lobby's own map carousel - see Network_Manager.SelectableMapList. For
+    // maps that shouldn't be a normal match's map choice at all (the
+    // tutorial, dev test maps), only ever reachable through their own
+    // dedicated entry point (Solo Mode's LevelConfig).
+    public bool HiddenFromMapSelect;
 }
 }
