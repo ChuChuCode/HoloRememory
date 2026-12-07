@@ -58,12 +58,13 @@ public class LeaveGamePanel : MonoBehaviour
                 // the level select screen, host torn down entirely, not a
                 // ChangeScene("Lobby_Scene") that would try to load a scene
                 // Solo never set up (GameSettings/PlayerObject's Lobby UI
-                // hookups) and to re-enter.
-                Manager.SoloModeActive = false;
-                Manager.CurrentSoloLevel = null;
-                ModeSelectPanel.ReturnToGameUI = true;
-                ModeSelectPanel.ReturnToLevelSelect = true;
-                Manager.StopHost();
+                // hookups) and to re-enter. Goes through LeaveSoloMatch()
+                // rather than inlining this again here, so the matchEnding
+                // guard it sets first is never skipped (that guard is what
+                // stops StopHost()'s own OnServerDisconnect -> CheckGameOver
+                // chain from flashing GameSettings.matchFinished's FINISH
+                // banner for a match the player quit out of, not actually won).
+                Manager.LeaveSoloMatch();
                 return;
             }
             // Host leaving mid-match ends the match for the whole room and

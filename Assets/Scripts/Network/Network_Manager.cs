@@ -42,6 +42,18 @@ public class Network_Manager : NetworkManager
     public List<CharacterSelectComponent> characterSelectComponentsList = new List<CharacterSelectComponent>();
     [Header("Map Component")]
     public List<MapConfig> mapConfigList = new List<MapConfig>();
+    // What the Lobby's map carousel (LobbyController.ChangeMap/UpdateMapText)
+    // actually cycles through - mapConfigList itself stays unfiltered since
+    // ChangeScene still needs to find a hidden map (tutorial, dev test maps)
+    // by MapId when Solo Mode loads it directly.
+    public List<MapConfig> SelectableMapList => mapConfigList.FindAll(m => m != null && m.Category == MapConfig.MapCategory.PvP);
+    [Header("Sudden Death")]
+    // See StartSuddenDeath/SuddenDeathRoutine below - must be a real
+    // NetworkIdentity prefab (FallingBlock : NetworkBehaviour), not a
+    // runtime-built GameObject, so remote clients in actual multiplayer
+    // can replicate it correctly.
+    [SerializeField] GameObject FallingBlockPrefab;
+    [SerializeField] float suddenDeathTickInterval = 0.2f;
     [Header("Solo Mode")]
     // Auto-loaded from Assets/Resources/Data/Level, same pattern as
     // characterSelectComponentsList/mapConfigList above.
@@ -57,6 +69,26 @@ public class Network_Manager : NetworkManager
     // Reset to false at the start of each match (OnServerSceneChanged's
     // "Game" branch) alongside matchEnding.
     public bool TutorialBlockDestroyed;
+    // Set by DestructibleBlock.Break() (every game mode, harmless when
+    // SoloModeActive is false) - see LevelEventTrigger.ReachedBlockPosition.
+    // Reset at the start of each solo level's MonitorLevelEvents() below so a
+    // previous level's coord can't carry over.
+    public Vector2Int? LastDestroyedBlockCoord;
+    // The TutorialWaypointMarker spawned alongside LastDestroyedBlockCoord
+    // above (Solo Mode only) - destroyed once IsEventTriggered's
+    // ReachedBlockPosition case fires, so the marker disappears exactly
+    // when the player reaches it instead of lingering after the beat ends.
+    public GameObject LastDestroyedBlockMarker;
+    // Set by ShowApproachWaypoint - kept separate from LastDestroyedBlockCoord
+    // above (see LevelEventTrigger.ReachedApproachWaypoint) so the two
+    // "walk onto this tile" phases can never accidentally satisfy each
+    // other's check.
+    public Vector2Int? ApproachWaypointCoord;
+    // Set by CharacterBase.CmdSpawnBomb only when the current level actually
+    // authors a LeftBombBlastRadius event - that bomb's fuse is held open
+    // (see BombBase.HoldFuse) until IsEventTriggered's LeftBombBlastRadius
+    // case below detonates it directly, once the player has walked clear.
+    public BombBase TutorialBomb;
     public List<CharacterBase> Player_List = new List<CharacterBase>();
     // Populated/cleaned up by Minion itself (Awake/OnDestroy) - same
     // per-machine local list pattern as Player_List, read by
@@ -72,6 +104,11 @@ public class Network_Manager : NetworkManager
     // from the Create Room screen's time limit picker, applied once by
     // GameSettings.OnStartServer() the moment it spawns in Lobby_Scene.
     public static float? PendingInitialTimeLimit;
+    // Same stash pattern as PendingInitialMode/PendingInitialTimeLimit - set
+    // by SteamLobby.HostLobby() from the Create Room screen's supply run
+    // toggle, applied once by GameSettings.OnStartServer() the moment it
+    // spawns in Lobby_Scene.
+    public static bool? PendingInitialSupplyRunEnabled;
     // Set by OnClientDisconnect below when the connection drops for a reason
     // we didn't choose (host crashed/quit, or we got kicked) - survives the
     // Main_Scene reload since it's static, same pattern as
@@ -226,6 +263,17 @@ public class Network_Manager : NetworkManager
     {
         SoloModeActive = true;
         CurrentSoloLevel = level;
+        // GameSettings is a DontDestroyOnLoad singleton (survives the
+        // StopHost() a finished match or a mid-match leave does), so a
+        // replay otherwise starts with matchFinished still true from last
+        // time. The existing reset inside OnServerSceneChanged (once the new
+        // Map scene is actually live) is too late for this specifically -
+        // the new scene's own MatchCountdownUI.Start() can run and read the
+        // still-stale value before that server callback gets to fire,
+        // flashing FINISH the instant the level opens. Clearing it here,
+        // before StartHost() even begins loading anything, closes that race
+        // outright rather than depending on callback ordering.
+        if (GameSettings.Instance != null) GameSettings.Instance.matchFinished = false;
         // Mirror's StartHost() auto-loads onlineScene (Lobby_Scene) before
         // anything else - fine for multiplayer (that's the whole point of
         // the Lobby), but Solo has no use for it at all.
@@ -577,9 +625,82 @@ public class Network_Manager : NetworkManager
         if (CurrentSoloLevel.WinCondition != LevelWinCondition.ClearAllMinions) return;
         if (Minion_List.Count == 0) EndMatch();
     }
-    // Called by CheckGameOver() (last one standing) or LocalPlayerInfo (time
-    // ran out - a draw). Either way, pause 5s before returning to the lobby
-    // so the ending actually registers, even without a win/loss screen yet.
+    // Called by LocalPlayerInfo once the match timer reaches 0, INSTEAD OF
+    // ending the match directly - the map seals itself off ring by ring
+    // from the outside in (see SuddenDeathRoutine) until either only one
+    // player's left standing (CheckGameOver's own EndMatch() call wins that
+    // race - safe, EndMatch() already guards against a second call) or the
+    // whole map's been swept, at which point SuddenDeathRoutine itself
+    // calls EndMatch() as a draw.
+    bool suddenDeathStarted;
+    public void StartSuddenDeath()
+    {
+        if (suddenDeathStarted || matchEnding) return;
+        suddenDeathStarted = true;
+        StartCoroutine(SuddenDeathRoutine());
+    }
+    IEnumerator SuddenDeathRoutine()
+    {
+        if (FallingBlockPrefab == null || !GridManager.Instance.TryGetBounds(out int minX, out int maxX, out int minZ, out int maxZ))
+        {
+            EndMatch();
+            yield break;
+        }
+
+        // TryGetBounds' own extent IS the existing permanent border wall -
+        // shrink one cell in before starting the sweep, rather than
+        // spending the first tick re-sealing a ring that's already wall
+        // (harmless either way, DropFallingBlock below skips an existing
+        // Wall cell, but there's nothing to gain from visiting it).
+        minX++; maxX--; minZ++; maxZ--;
+
+        while (minX <= maxX && minZ <= maxZ && !matchEnding)
+        {
+            // Walk this ring's perimeter once around: top edge left->right,
+            // right edge top->bottom, bottom edge right->left, left edge
+            // bottom->top - the maxZ>minZ/maxX>minX guards stop a
+            // degenerate single-row or single-column ring from visiting
+            // its own corners twice.
+            List<Vector2Int> ring = new List<Vector2Int>();
+            for (int x = minX; x <= maxX; x++) ring.Add(new Vector2Int(x, minZ));
+            for (int z = minZ + 1; z <= maxZ; z++) ring.Add(new Vector2Int(maxX, z));
+            if (maxZ > minZ)
+            {
+                for (int x = maxX - 1; x >= minX; x--) ring.Add(new Vector2Int(x, maxZ));
+            }
+            if (maxX > minX)
+            {
+                for (int z = maxZ - 1; z > minZ; z--) ring.Add(new Vector2Int(minX, z));
+            }
+
+            foreach (Vector2Int coord in ring)
+            {
+                if (matchEnding) break;
+                DropFallingBlock(coord);
+                yield return new WaitForSeconds(suddenDeathTickInterval);
+            }
+
+            minX++; maxX--; minZ++; maxZ--;
+        }
+
+        EndMatch();
+    }
+    // Whatever's already standing in this cell (Destructible, Bomb, ...) is
+    // left as-is - the FallingBlock just drops straight on top of it. Only
+    // skipped if it's already a sealed Wall (nothing to gain from stacking
+    // another one on top of itself).
+    void DropFallingBlock(Vector2Int coord)
+    {
+        if (GridManager.Instance.TryGetCell(coord, out GridCell cell) && cell.type == CellType.Wall) return;
+
+        Vector3 pos = GridManager.Instance.GridToWorld(coord);
+        GameObject block = Instantiate(FallingBlockPrefab, pos, Quaternion.identity);
+        NetworkServer.Spawn(block);
+    }
+    // Called by CheckGameOver() (last one standing) or SuddenDeathRoutine
+    // (whole map swept, nobody left wins it before then - a draw). Either
+    // way, pause 5s before returning to the lobby so the ending actually
+    // registers, even without a win/loss screen yet.
     public void EndMatch()
     {
         if (matchEnding) return;
@@ -632,6 +753,13 @@ public class Network_Manager : NetworkManager
     // for a frozen/very slow client.
     IEnumerator WaitForAllPlayersLoadedThenStartMatch()
     {
+        // Disarms LocalPlayerInfo's timer-expiry check for the whole setup
+        // window below (player-load wait, fade, intro dialogue) - otherwise
+        // it's comparing against the PREVIOUS match's matchCountdownEndTime
+        // (this object survives across matches) and reads as already
+        // expired before this match's own countdown has even been set.
+        if (GameSettings.Instance != null) GameSettings.Instance.MatchTimerArmed = false;
+
         float elapsed = 0f;
         const float timeout = 20f;
         while (elapsed < timeout && PlayersInfoList.Exists(p => !p.MatchLoaded))
@@ -655,9 +783,7 @@ public class Network_Manager : NetworkManager
         // peer who'd need it synced.
         if (SoloModeActive && CurrentSoloLevel != null && CurrentSoloLevel.IntroDialogue != null && DialogueUI.Instance != null)
         {
-            bool dialogueDone = false;
-            DialogueUI.Instance.Play(CurrentSoloLevel.IntroDialogue, () => dialogueDone = true);
-            while (!dialogueDone) yield return null;
+            yield return StartCoroutine(PlayDialogueAndWait(CurrentSoloLevel.IntroDialogue));
         }
 
         // Setting this SyncVar fires its hook immediately wherever it's set
@@ -666,6 +792,7 @@ public class Network_Manager : NetworkManager
         if (GameSettings.Instance != null)
         {
             GameSettings.Instance.matchCountdownEndTime = NetworkTime.time + matchStartLockDuration;
+            GameSettings.Instance.MatchTimerArmed = true;
         }
         StartCoroutine(UnlockInputAfterMatchStart());
         if (SoloModeActive) StartCoroutine(MonitorLevelEvents());
@@ -677,6 +804,11 @@ public class Network_Manager : NetworkManager
     IEnumerator MonitorLevelEvents()
     {
         if (CurrentSoloLevel == null || CurrentSoloLevel.Events.Count == 0) yield break;
+        LastDestroyedBlockCoord = null;
+        if (LastDestroyedBlockMarker != null) Destroy(LastDestroyedBlockMarker);
+        LastDestroyedBlockMarker = null;
+        ApproachWaypointCoord = null;
+        TutorialBomb = null;
         List<LevelEvent> remaining = new List<LevelEvent>(CurrentSoloLevel.Events);
         while (remaining.Count > 0 && SoloModeActive)
         {
@@ -723,9 +855,50 @@ public class Network_Manager : NetworkManager
                 return TutorialBlockDestroyed;
             case LevelEventTrigger.PlayerRespawning:
                 return SoloCharacter != null && SoloCharacter.IsWaitingToRespawn;
+            case LevelEventTrigger.ReachedBlockPosition:
+                if (SoloCharacter == null || !LastDestroyedBlockCoord.HasValue) return false;
+                if (GridManager.Instance.WorldToGrid(SoloCharacter.transform.position) != LastDestroyedBlockCoord.Value) return false;
+                if (LastDestroyedBlockMarker != null) Destroy(LastDestroyedBlockMarker);
+                LastDestroyedBlockMarker = null;
+                return true;
+            case LevelEventTrigger.LeftBombBlastRadius:
+                if (SoloCharacter == null || TutorialBomb == null) return false;
+                Vector2Int playerCoord = GridManager.Instance.WorldToGrid(SoloCharacter.transform.position);
+                // Still standing somewhere the blast would hit - not clear yet.
+                if (TutorialBomb.GetBlastCells().Contains(playerCoord)) return false;
+                TutorialBomb.SpawnExplosion();
+                TutorialBomb = null;
+                return true;
+            case LevelEventTrigger.ReachedApproachWaypoint:
+                if (SoloCharacter == null || !ApproachWaypointCoord.HasValue) return false;
+                if (GridManager.Instance.WorldToGrid(SoloCharacter.transform.position) != ApproachWaypointCoord.Value) return false;
+                if (LastDestroyedBlockMarker != null) Destroy(LastDestroyedBlockMarker);
+                LastDestroyedBlockMarker = null;
+                ApproachWaypointCoord = null;
+                return true;
             default:
                 return false;
         }
+    }
+    // Shared by every PlayDialogue call site (the intro dialogue, a mid-level
+    // LevelEvent beat, the CompleteLevel outro) - pauses Time.timeScale for
+    // the duration so nothing in the scene keeps moving/animating behind the
+    // dialogue box, restoring whatever it was before once the player's
+    // advanced past the last line. DialogueUI.Advance() is driven by a UI
+    // Button click (Unity's EventSystem, not a scaled Update/coroutine), so
+    // the player can still dismiss it with timeScale at 0. Every call site is
+    // Solo Mode only (see MonitorLevelEvents/WaitForAllPlayersLoadedThenStartMatch),
+    // which always runs host+client in the same process - there's no other
+    // real client whose game this would desync by pausing.
+    IEnumerator PlayDialogueAndWait(DialogueScript dialogue)
+    {
+        if (dialogue == null || DialogueUI.Instance == null) yield break;
+        float previousTimeScale = Time.timeScale;
+        Time.timeScale = 0f;
+        bool done = false;
+        DialogueUI.Instance.Play(dialogue, () => done = true);
+        while (!done) yield return null;
+        Time.timeScale = previousTimeScale;
     }
     IEnumerator FireLevelEvent(LevelEvent ev)
     {
@@ -738,9 +911,7 @@ public class Network_Manager : NetworkManager
                 {
                     if (character != null) character.isInputLocked = true;
                 }
-                bool dialogueDone = false;
-                DialogueUI.Instance.Play(ev.Dialogue, () => dialogueDone = true);
-                while (!dialogueDone) yield return null;
+                yield return StartCoroutine(PlayDialogueAndWait(ev.Dialogue));
                 foreach (CharacterBase character in Player_List)
                 {
                     if (character != null && !character.isDead) character.isInputLocked = false;
@@ -770,12 +941,117 @@ public class Network_Manager : NetworkManager
             case LevelEventAction.CompleteLevel:
                 if (ev.Dialogue != null && DialogueUI.Instance != null)
                 {
-                    bool completeDialogueDone = false;
-                    DialogueUI.Instance.Play(ev.Dialogue, () => completeDialogueDone = true);
-                    while (!completeDialogueDone) yield return null;
+                    yield return StartCoroutine(PlayDialogueAndWait(ev.Dialogue));
                 }
                 EndMatch();
                 break;
+            case LevelEventAction.ShowApproachWaypoint:
+                ShowApproachWaypoint();
+                break;
+            case LevelEventAction.ShowSafeZoneWaypoint:
+                ShowSafeZoneWaypoint();
+                break;
+            case LevelEventAction.None:
+                break;
+        }
+
+        // Applies regardless of which Action above ran - see LevelEvent.
+        // SetsInputRestriction's own comment for why this lives here
+        // instead of as a separate event sharing the same trigger.
+        if (ev.SetsInputRestriction)
+        {
+            foreach (CharacterBase character in Player_List)
+            {
+                if (character != null) character.InputRestriction = ev.InputRestrictionValue;
+            }
+        }
+    }
+    // Finds the (single, tutorial-only) DestructibleBlock in the scene and
+    // drops a TutorialWaypointMarker on the first clear cell next to it, so
+    // the player has somewhere concrete to walk toward before they've even
+    // placed a bomb yet - no hand-authored position needed per level.
+    static readonly Vector2Int[] CardinalOffsets = { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right };
+    void ShowApproachWaypoint()
+    {
+        DestructibleBlock block = FindObjectOfType<DestructibleBlock>();
+        if (block == null) return;
+        Vector2Int blockCoord = GridManager.Instance.WorldToGrid(block.transform.position);
+
+        // The exit (ExitMarker, or just wherever the block itself stands -
+        // see DestructibleBlock.Break()) is a valid, walkable neighbor on
+        // some maps (e.g. a doorway right next to the block), but it's
+        // never where the player should be told to approach FROM - exclude
+        // it so this never picks the exit side over the actual approach side.
+        ExitMarker exitMarker = FindObjectOfType<ExitMarker>();
+        Vector2Int? exitCoord = exitMarker != null ? GridManager.Instance.WorldToGrid(exitMarker.transform.position) : (Vector2Int?)null;
+
+        Vector2Int approachCoord = blockCoord;
+        bool found = false;
+        foreach (Vector2Int offset in CardinalOffsets)
+        {
+            Vector2Int candidate = blockCoord + offset;
+            if (exitCoord.HasValue && candidate == exitCoord.Value) continue;
+            if (!GridManager.Instance.IsOccupied(candidate))
+            {
+                approachCoord = candidate;
+                found = true;
+                break;
+            }
+        }
+        if (!found) return; // every neighbor is blocked - nothing sensible to point at
+
+        if (LastDestroyedBlockMarker != null) Destroy(LastDestroyedBlockMarker);
+        Vector3 markerPosition = GridManager.Instance.GridToWorld(approachCoord);
+        LastDestroyedBlockMarker = new GameObject("TutorialWaypointMarker", typeof(TutorialWaypointMarker));
+        LastDestroyedBlockMarker.transform.position = markerPosition;
+        ApproachWaypointCoord = approachCoord;
+    }
+    // Drops a marker on the NEAREST cell the player could actually walk to
+    // that's outside TutorialBomb's blast - purely a visual suggestion of
+    // where to run. Breadth-first over walkable cells (not a straight
+    // cardinal ray out from the bomb) because a corridor can turn a corner
+    // before it clears the blast - e.g. a ring-shaped layout where every
+    // straight line out from the bomb is a wall or the blast itself, and the
+    // only way out is around a bend. The actual "safe now" condition the
+    // level waits on is LevelEventTrigger.LeftBombBlastRadius (the player
+    // can stand anywhere outside GetBlastCells(), not just on this exact
+    // tile), so unlike ShowApproachWaypoint this marker doesn't drive
+    // ApproachWaypointCoord/LastDestroyedBlockCoord - it just gets
+    // replaced/destroyed like any other marker once the next one (the
+    // post-explosion "walk to the exit" marker, from DestructibleBlock.Break())
+    // takes its place.
+    void ShowSafeZoneWaypoint()
+    {
+        if (TutorialBomb == null) return;
+        Vector2Int origin = TutorialBomb.OriginCoord;
+        HashSet<Vector2Int> blastCells = new HashSet<Vector2Int>(TutorialBomb.GetBlastCells());
+
+        Queue<Vector2Int> frontier = new Queue<Vector2Int>();
+        HashSet<Vector2Int> visited = new HashSet<Vector2Int> { origin };
+        frontier.Enqueue(origin);
+
+        while (frontier.Count > 0)
+        {
+            Vector2Int current = frontier.Dequeue();
+            foreach (Vector2Int offset in CardinalOffsets)
+            {
+                Vector2Int next = current + offset;
+                if (!visited.Add(next)) continue;
+                // Can't currently walk here at all (wall/destructible/bomb) -
+                // not a candidate, and nothing past it is reachable this way.
+                if (GridManager.Instance.IsOccupied(next)) continue;
+
+                if (!blastCells.Contains(next))
+                {
+                    if (LastDestroyedBlockMarker != null) Destroy(LastDestroyedBlockMarker);
+                    Vector3 markerPosition = GridManager.Instance.GridToWorld(next);
+                    LastDestroyedBlockMarker = new GameObject("TutorialWaypointMarker", typeof(TutorialWaypointMarker));
+                    LastDestroyedBlockMarker.transform.position = markerPosition;
+                    return;
+                }
+
+                frontier.Enqueue(next);
+            }
         }
     }
     // Highlights whatever cells the most recently-placed bomb will hit -

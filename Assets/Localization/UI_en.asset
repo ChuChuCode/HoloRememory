@@ -21,284 +21,742 @@ MonoBehaviour:
   - m_Id: 3585831067648
     m_Localized: Language
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778511
   - m_Id: 15292875923456
     m_Localized: English
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778512
   - m_Id: 23337194479616
     m_Localized: PRESS ANY KEY
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778513
   - m_Id: 23337198673920
     m_Localized: Single
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778514
   - m_Id: 23337198673921
     m_Localized: Multi
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778515
   - m_Id: 23337198673922
     m_Localized: Setting
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778516
   - m_Id: 23337198673923
     m_Localized: Credit
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778517
   - m_Id: 23337198673924
     m_Localized: Exit
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778518
   - m_Id: 23337198673925
     m_Localized: Host
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778519
   - m_Id: 23337202868224
     m_Localized: Room List
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778520
   - m_Id: 23337202868225
     m_Localized: Quick Match
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778521
   - m_Id: 23337202868226
     m_Localized: Audio
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778522
   - m_Id: 23337202868227
     m_Localized: Music
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778523
   - m_Id: 23337202868228
     m_Localized: SFX
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778524
   - m_Id: 23337202868229
     m_Localized: Voice
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778525
   - m_Id: 23337202868230
     m_Localized: Show LOG
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778526
   - m_Id: 23337202868231
     m_Localized: Room Name
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778527
   - m_Id: 23337202868232
     m_Localized: Password
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778528
   - m_Id: 23337202868233
     m_Localized: Enter text...
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778529
   - m_Id: 23337202868234
     m_Localized: Show
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778530
   - m_Id: 23337202868235
     m_Localized: Room Visual
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778531
   - m_Id: 23337202868236
     m_Localized: Game Mode
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778532
   - m_Id: 23337202868237
     m_Localized: Public
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778533
   - m_Id: 23337202868238
     m_Localized: Friends Only
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778534
   - m_Id: 23337202868239
     m_Localized: Invite Only
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778535
   - m_Id: 23337202868240
     m_Localized: One Life
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778536
   - m_Id: 23337202868241
     m_Localized: Multi Life
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778537
   - m_Id: 23337202868242
     m_Localized: Health Mode
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778538
   - m_Id: 23337202868243
     m_Localized: Back
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778539
   - m_Id: 23337202868244
     m_Localized: Save
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778540
   - m_Id: 23337202868245
     m_Localized: Cancel
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778541
   - m_Id: 23337202868246
     m_Localized: Create
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778542
   - m_Id: 2233059989512192
     m_Localized: '{0}''s Lobby'
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778543
   - m_Id: 2233060069203968
     m_Localized: Player
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778544
   - m_Id: 2237301819170816
     m_Localized: Mode
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778545
   - m_Id: 2237301882085376
     m_Localized: Time
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778546
   - m_Id: 2237301882085377
     m_Localized: Ready
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778547
   - m_Id: 2237301890473984
     m_Localized: Option
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778548
   - m_Id: 2237301890473985
     m_Localized: Send
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778549
   - m_Id: 2938933401870336
     m_Localized: Unready
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778550
   - m_Id: 2938933443813376
     m_Localized: Start
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778551
   - m_Id: 2953170694168576
     m_Localized: Korone
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778552
   - m_Id: 2954805445124096
     m_Localized: Botan
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778553
   - m_Id: 2954805457707008
     m_Localized: Watame
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778554
   - m_Id: 2954805457707009
     m_Localized: Rui
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778555
   - m_Id: 2954805457707010
     m_Localized: Noel
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778556
   - m_Id: 2954805461901312
     m_Localized: Kronii
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778557
   - m_Id: 2954805461901313
     m_Localized: Miko
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778558
   - m_Id: 2954805466095616
     m_Localized: Jump
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778559
   - m_Id: 2954805466095617
     m_Localized: SSRB
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778560
   - m_Id: 2954805466095618
     m_Localized: Bomb Push
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778561
   - m_Id: 2954805466095619
     m_Localized: Hawk Eye
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778562
   - m_Id: 2954805466095620
     m_Localized: Muscle Throw
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778563
   - m_Id: 2954805470289920
     m_Localized: Time Rewind
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778564
   - m_Id: 2954805470289921
     m_Localized: Blaze
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778565
   - m_Id: 4744694679461888
     m_Localized: Key Bindings
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778566
   - m_Id: 4744694696239104
     m_Localized: Key Bindings
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778567
   - m_Id: 4744694696239105
     m_Localized: Up
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778568
   - m_Id: 4744694696239106
     m_Localized: Down
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778569
   - m_Id: 4744694696239107
     m_Localized: Left
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778570
   - m_Id: 4744694696239108
     m_Localized: Right
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778571
   - m_Id: 4744694696239109
     m_Localized: Bomb
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778572
   - m_Id: 4744694696239110
     m_Localized: Skill
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778573
   - m_Id: 4744694696239111
     m_Localized: Rebind
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778574
   - m_Id: 4744694696239112
     m_Localized: Press key
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778575
   - m_Id: 4744694696239113
     m_Localized: In use
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778576
   - m_Id: 4744694696239114
     m_Localized: Reset to Default
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778577
   - m_Id: 5111042756567040
     m_Localized: Cancel
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778578
   - m_Id: 7995123055976448
     m_Localized: Unlimited
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778579
   - m_Id: 9138953864077312
     m_Localized: Steam not detected. Please launch Steam, then restart the game to
       use multiplayer.
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778580
+  - m_Id: 2954805470289922
+    m_Localized: 
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778581
+  - m_Id: 2954805470289923
+    m_Localized: 
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778582
+  - m_Id: 2954805470289924
+    m_Localized: 
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778583
+  - m_Id: 2954805470289925
+    m_Localized: 
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778584
+  - m_Id: 2954805470289926
+    m_Localized: 
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778585
+  - m_Id: 2954805470289927
+    m_Localized: 
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778586
+  - m_Id: 2954805470289928
+    m_Localized: 
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778587
+  - m_Id: 14471748276035584
+    m_Localized: '{0} has entered the room'
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778588
+  - m_Id: 14471748305395712
+    m_Localized: '{0} has left the room'
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778589
+  - m_Id: 14716302510104576
+    m_Localized: On
+    m_Metadata:
+      m_Items:
+      - rid: 8227986862561820680
+  - m_Id: 14716302539464704
+    m_Localized: Off
+    m_Metadata:
+      m_Items:
+      - rid: 8227986862561820681
+  - m_Id: 14719645831766016
+    m_Localized: Supply
+    m_Metadata:
+      m_Items:
+      - rid: 8227986862561820697
   references:
     version: 2
-    RefIds: []
+    RefIds:
+    - rid: 8227986847957778511
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778512
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778513
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778514
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778515
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778516
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778517
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778518
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778519
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778520
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778521
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778522
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778523
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778524
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778525
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778526
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778527
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778528
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778529
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778530
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778531
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778532
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778533
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778534
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778535
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778536
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778537
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778538
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778539
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778540
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778541
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778542
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778543
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778544
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778545
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778546
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778547
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778548
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778549
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778550
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778551
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778552
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778553
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778554
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778555
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778556
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778557
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778558
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778559
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778560
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778561
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778562
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778563
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778564
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778565
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778566
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778567
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778568
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778569
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778570
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778571
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778572
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778573
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778574
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778575
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778576
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778577
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778578
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778579
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778580
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778581
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778582
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778583
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778584
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778585
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778586
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778587
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778588
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778589
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986862561820680
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986862561820681
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986862561820697
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 

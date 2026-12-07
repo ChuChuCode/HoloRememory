@@ -34,6 +34,11 @@ public class LevelConfig : ScriptableObject
     // "" = no prerequisite; otherwise must already be unlocked first.
     public string RequiredLevelId;
     public LevelWinCondition WinCondition = LevelWinCondition.ClearAllMinions;
+    // Off by default would silently change every existing level's behavior,
+    // so this defaults on (matches SupplyRun always running today) - a
+    // tutorial level (random airdrops mid-scripted-beat would be a mess)
+    // is the one that should explicitly opt out, not the other way around.
+    public bool EnableSupplyRun = true;
     // Optional - null skips straight to gameplay, no dialogue screen.
     public DialogueScript IntroDialogue;
     // 0 = use whatever GameSettings.Mode's GameModeConfig says (normally 1,

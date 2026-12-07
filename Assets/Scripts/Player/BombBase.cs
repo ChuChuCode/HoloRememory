@@ -30,6 +30,18 @@ public class BombBase : NetworkBehaviour
     private float Timer ;
     [SerializeField] GameObject ExplosionPrefab;
 
+    // Tutorial full-control flow (see LevelEventTrigger.LeftBombBlastRadius) -
+    // set via HoldFuse() right after Instantiate, before Start() runs, so the
+    // normal Invoke'd timer below never gets scheduled at all. Something else
+    // (Network_Manager, once the player has walked out of GetBlastCells())
+    // is then responsible for calling the already-public SpawnExplosion()
+    // directly - this bomb just sits there, armed but silent, until it does.
+    bool holdFuse;
+    public void HoldFuse()
+    {
+        holdFuse = true;
+    }
+
     [SerializeField] Collider bombCollider;
     // Skill bombs that don't come out of the owner's normal bomb count (e.g.
     // Botan's SSRB) never decremented it on spawn, so refunding one here on
@@ -65,7 +77,7 @@ public class BombBase : NetworkBehaviour
         spawnTime = Time.time;
         if (!isServer) return;
         Timer = BombTime;
-        Invoke("SpawnExplosion", BombTime);
+        if (!holdFuse) Invoke("SpawnExplosion", BombTime);
     }
 
     // 0 = just placed, 1 = about to explode - used by Rui's Hawk Eye to
@@ -297,6 +309,26 @@ public class BombBase : NetworkBehaviour
         CancelInvoke(nameof(SpawnExplosion));
     }
 
+    // Removes this bomb without detonating it - e.g. Kronii's Time Rewind
+    // clearing the 3x3 area she lands in, so an armed bomb there doesn't
+    // just trade "can't land here, it's occupied" for "landed here, about
+    // to explode". Same bomb-count refund SpawnExplosion gives, just skips
+    // every explosion-segment/chain-reaction/DropItem side effect those go
+    // through - this should only ever make the area safer, never act like
+    // a second detonation.
+    [Server]
+    public void Defuse()
+    {
+        if (hasExploded) return;
+        hasExploded = true;
+
+        NetworkServer.Destroy(gameObject);
+        if (Owned != null && countsTowardBombLimit)
+        {
+            Owned.RefundBomb();
+        }
+    }
+
     [ServerCallback]
     public virtual void SpawnExplosion()
     {
@@ -340,14 +372,15 @@ public class BombBase : NetworkBehaviour
     // exact stopping rules (walls block entirely and aren't included;
     // destructibles/bombs ARE included since they'd be hit, but nothing
     // past them is) without side effects.
+    // gridCell only exists on whichever peer actually ran OnStartServer (the
+    // server/host) - AddComponent calls made there don't replicate to remote
+    // clients. A remote client reading this (Rui's Hawk Eye runs entirely on
+    // the caster's own client) falls back to the bomb's own networked
+    // transform position instead.
+    public Vector2Int OriginCoord => gridCell != null ? gridCell.Coord : GridManager.Instance.WorldToGrid(transform.position);
     public List<Vector2Int> GetBlastCells()
     {
-        // gridCell only exists on whichever peer actually ran
-        // OnStartServer (the server/host) - AddComponent calls made there
-        // don't replicate to remote clients. A remote client calling this
-        // (Rui's Hawk Eye runs entirely on the caster's own client) falls
-        // back to the bomb's own networked transform position instead.
-        Vector2Int origin = gridCell != null ? gridCell.Coord : GridManager.Instance.WorldToGrid(transform.position);
+        Vector2Int origin = OriginCoord;
         List<Vector2Int> cells = new List<Vector2Int> { origin };
         cells.AddRange(GetBlastCellsInDirection(origin, Vector2Int.up));
         cells.AddRange(GetBlastCellsInDirection(origin, Vector2Int.down));
@@ -394,7 +427,7 @@ public class BombBase : NetworkBehaviour
                     // is immediately safe to walk into instead of making
                     // players wait out a hit window for a tile with nothing
                     // left to explode.
-                    cell.GetComponent<DestructibleBlock>().Break();
+                    cell.GetComponent<DestructibleBlock>().Break(Owned);
                     return;
                 }
 

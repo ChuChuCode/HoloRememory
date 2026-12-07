@@ -84,6 +84,14 @@ public class PlayerObject : NetworkBehaviour
         Manager.PlayersInfoList.Remove(this);
         if (SceneManager.GetActiveScene().name == "Lobby_Scene")  LobbyController.Instance.UpdatePlayerList();
     }
+    // Server-only, fires once when this connection's PlayerObject is
+    // actually destroyed (real disconnect) - unlike OnStopClient this never
+    // fires for the mid-match Lobby<->Game swap, since ReplacePlayerForConnection
+    // (..., KeepAuthority) keeps this object alive across that transition.
+    public override void OnStopServer()
+    {
+        Chat_Controller.Instance.RpcAddSystemMessage("chat_player_left", PlayerName);
+    }
     // if is owned -> call Cmd
     public void ChangeReady(bool ready)
     {
@@ -119,6 +127,7 @@ public class PlayerObject : NetworkBehaviour
     void CmdSetPlayerName(string PlayerName)
     {
         this.PlayerName = PlayerName;
+        Chat_Controller.Instance.RpcAddSystemMessage("chat_player_joined", PlayerName);
     }
     public void PlayerNameUpdate(string OldValue,string NewValue)
     {

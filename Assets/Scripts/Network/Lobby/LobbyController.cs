@@ -29,6 +29,9 @@ public class LobbyController : MonoBehaviour
     // GameSettings.TimeLimit), not adjustable yet.
     public TMP_Text TimeLimitText;
     public TMP_Text ModeText;
+    // Shows "On"/"Off" (see UpdateSupplyRunText) - toggled via change_supply_run,
+    // host-only like the Time Limit arrows.
+    public TMP_Text SupplyRunText;
     // Single shared button - host sees "Start", everyone else sees "Ready"/
     // "Unready". See MainButtonClick/RefreshMainButton.
     public TMP_Text ReadyButtonText;
@@ -117,6 +120,7 @@ public class LobbyController : MonoBehaviour
         UpdateTimeLimitText();
         UpdateModeText();
         UpdateMapText();
+        UpdateSupplyRunText();
         // Safety net: both calls above silently no-op if GameSettings.Instance
         // (a scene-placed NetworkBehaviour singleton) isn't set yet at this
         // exact moment - a same-frame ordering race between different
@@ -192,6 +196,30 @@ public class LobbyController : MonoBehaviour
     {
         if (!NetworkServer.active) return;
         GameSettings.Instance.CmdSetTimeLimit(timeLimit);
+    }
+    public void UpdateSupplyRunText()
+    {
+        if (SupplyRunText == null || GameSettings.Instance == null) return;
+        string key = GameSettings.Instance.SupplyRunEnabled ? "lobby_supply_run_on" : "lobby_supply_run_off";
+        SupplyRunText.text = LocalizationSettings.StringDatabase.GetLocalizedString("UI", key);
+    }
+    // Left/Right Arrow Buttons - same cycling pattern as NextMode/PreviousMode
+    // and NextTimeLimit/PreviousTimeLimit, just over a 2-value (On/Off) cycle,
+    // so either direction always lands on the same result: flip it. The
+    // arrows should be in HostOnlyUI (see Start()), so only the host ever has
+    // a way to trigger these.
+    public void NextSupplyRun()
+    {
+        ChangeSupplyRun();
+    }
+    public void PreviousSupplyRun()
+    {
+        ChangeSupplyRun();
+    }
+    void ChangeSupplyRun()
+    {
+        if (!NetworkServer.active || GameSettings.Instance == null) return;
+        GameSettings.Instance.CmdSetSupplyRunEnabled(!GameSettings.Instance.SupplyRunEnabled);
     }
     // Room Mode display - refreshed on Start and whenever GameSettings.Mode
     // syncs (GameSettings.OnModeChanged), since any client can change it.
@@ -368,7 +396,7 @@ public class LobbyController : MonoBehaviour
     void ChangeMap(int direction)
     {
         if (GameSettings.Instance == null) return;
-        List<MapConfig> maps = Manager.mapConfigList;
+        List<MapConfig> maps = Manager.SelectableMapList;
         if (maps == null || maps.Count == 0) return;
 
         int currentIndex = maps.FindIndex(c => c.MapId == GameSettings.Instance.MapName);
@@ -386,7 +414,7 @@ public class LobbyController : MonoBehaviour
     public void UpdateMapText()
     {
         if (GameSettings.Instance == null) return;
-        List<MapConfig> maps = Manager.mapConfigList;
+        List<MapConfig> maps = Manager.SelectableMapList;
         MapConfig current = maps != null ? maps.Find(c => c.MapId == GameSettings.Instance.MapName) : null;
         RefreshMapCarousel(maps, current);
     }

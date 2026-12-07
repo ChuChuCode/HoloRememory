@@ -12,6 +12,8 @@ using static UnityEngine.InputSystem.InputAction;
 using HR.Object.Skill;
 using HR.Map;
 using HR.Network.Select;
+using HR.Story;
+using HR.Save;
 
 namespace HR.Object.Player{
 // [RequireComponent(typeof(NavMeshAgent))]
@@ -68,6 +70,12 @@ public abstract class CharacterBase: Health
     // not by anything on this class itself. Defaults locked so there's no
     // window to act before Network_Manager explicitly arms the countdown.
     [SyncVar] public bool isInputLocked = true;
+    // Solo Mode tutorial beats only (see LevelEvent.SetsInputRestriction) -
+    // narrows what's allowed WITHOUT a full isInputLocked freeze, e.g.
+    // "only moving works right now" while still letting the player walk
+    // over to where a bomb is supposed to go. None for every non-tutorial
+    // level/game mode - never set outside Network_Manager.FireLevelEvent.
+    [SyncVar] public TutorialInputRestriction InputRestriction;
 
     [Header("Status")]
     public float moveSpeed;
@@ -149,10 +157,25 @@ public abstract class CharacterBase: Health
     [SerializeField] float mountRideHeight = 0.3f;
     MountData currentMount;
     float mountSpeedModifier;
+    // Miko's Blaze lava - set/cleared by LingeringFire.Update() purely off
+    // "is this character standing in my cell right now" each tick, so it's
+    // always exactly in sync with actual contact: stepping off (or the fire
+    // itself expiring/being destroyed - see LingeringFire.OnDestroy) clears
+    // it immediately, never a timed debuff that outlives the fire. SyncVar
+    // so the OWNING client (who actually applies EffectiveMoveSpeed in its
+    // own FixedUpdate - movement is client-authoritative) sees it, even
+    // though the server is what decides it via LingeringFire's grid check.
+    [SyncVar] bool isSlowedByLava;
+    [SerializeField] float lavaSlowMultiplier = 0.5f;
+    public void SetSlowedByLava(bool slowed)
+    {
+        isSlowedByLava = slowed;
+    }
     // What FixedUpdate actually drives movement with - moveSpeed alone
-    // doesn't reflect a mount's speed bonus/penalty, so anything displaying
-    // "current speed" (LocalPlayerHUD) should read this, not moveSpeed.
-    public float EffectiveMoveSpeed => Mathf.Max(0f, moveSpeed + mountSpeedModifier);
+    // doesn't reflect a mount's speed bonus/penalty or standing in lava, so
+    // anything displaying "current speed" (LocalPlayerHUD) should read
+    // this, not moveSpeed.
+    public float EffectiveMoveSpeed => Mathf.Max(0f, (moveSpeed + mountSpeedModifier) * (isSlowedByLava ? lavaSlowMultiplier : 1f));
     bool isBombImmune;
     GameObject mountVisualInstance;
     // Client-local mirror of "is currently mounted" - the elevated ride
@@ -208,6 +231,7 @@ public abstract class CharacterBase: Health
         networkAnimator = GetComponent<NetworkAnimator>();
         Manager.Player_List.Add(this);
         DontDestroyOnLoad(gameObject);
+        ReplaceGridHighlightWithCornerFrame();
         // A new slot just appeared in Player_List - PlayerName/lives haven't
         // synced yet at this exact moment, but their own hooks will refresh
         // this again the instant they do (see OnPlayerNameChanged/
@@ -227,6 +251,10 @@ public abstract class CharacterBase: Health
     public override void OnStartAuthority()
     {
         Manager.LocalPlayerObject?.CmdSetMatchLoaded();
+        // Once per match per character (this fires exactly once for this
+        // freshly-spawned object, not again on respawn within the same
+        // match) - personal career stats, see SaveSystem.RecordMatchPlayed.
+        SaveSystem.Instance?.RecordMatchPlayed(CharacterID);
     }
     protected virtual void OnEnable()
     {
@@ -372,6 +400,11 @@ public abstract class CharacterBase: Health
         // happened to run out.
         TargetClearDebuffs(connectionToClient);
         RpcStopDebuffFlash();
+        // Personal stats (see SaveSystem.RecordDeath) - every life lost, not
+        // just final elimination. This runs server-side, so the owning
+        // client (whose own local save it actually is) needs telling, same
+        // reasoning as TargetClearDebuffs above.
+        TargetRecordDeath(connectionToClient);
         lives -= 1;
         if (lives > 0)
         {
@@ -380,6 +413,24 @@ public abstract class CharacterBase: Health
             return;
         }
         base.OnHealthDepleted(); // sets isDead = true -> Death() via the hook
+    }
+    // Sudden Death's falling blocks (see Network_Manager's sudden-death
+    // routine / FallingBlock) call this instead of HealthDamage - the whole
+    // point of Sudden Death is to force the match to actually conclude once
+    // the timer runs out, so getting caught under a falling block is a real
+    // out regardless of remaining lives (MultiLife included), not just one
+    // more life spent. Skips OnHealthDepleted's respawn branch entirely and
+    // goes straight to permanent elimination.
+    [Server]
+    public void EliminateInstantly()
+    {
+        if (isDead) return;
+        TargetClearDebuffs(connectionToClient);
+        RpcStopDebuffFlash();
+        TargetRecordDeath(connectionToClient);
+        lives = 0;
+        currentHealth = 0;
+        isDead = true; // Set_Dead hook -> Death() on every peer, same as a normal elimination
     }
     IEnumerator RespawnAfterDelay()
     {
@@ -592,11 +643,24 @@ public abstract class CharacterBase: Health
         // animation keeps playing while the character is frozen in place.
         // Set on the owning client only; NetworkAnimator (client authority)
         // replicates the parameter to everyone else.
-        bool canMove = !isSkillLocked && !isInputLocked;
+        bool canMove = !isSkillLocked && !isInputLocked && InputRestriction != TutorialInputRestriction.BombOnly;
         bool isMoving = canMove && moveVector != Vector2.zero;
         if (animator != null) animator.SetBool("isMove", isMoving);
 
-        if (!canMove) return;
+        if (!canMove)
+        {
+            // Stopping here used to just mean "stop SETTING velocity" -
+            // whatever the Rigidbody was already carrying when a lock
+            // engaged (isInputLocked, InputRestriction.BombOnly, mid-stride
+            // at full speed) kept it coasting in a straight line with
+            // nothing to actually halt it, e.g. shooting right off the edge
+            // of the tutorial's exit tile the instant it triggers the
+            // completion dialogue. Explicitly zero it every locked tick
+            // instead, the same way SetSkillLocked already does for its own
+            // lock.
+            rd.velocity = Vector3.zero;
+            return;
+        }
         rd.velocity = new Vector3(moveVector.x, 0, moveVector.y) * EffectiveMoveSpeed;
 
         // Face the direction actually being moved in - keeps whatever
@@ -675,11 +739,16 @@ public abstract class CharacterBase: Health
     protected virtual void NormalAttack()
     {
         if (isInputLocked) return;
+        if (InputRestriction == TutorialInputRestriction.MovementOnly) return;
         if (bombAmount == 0) return;
         bombAmount -= 1;
         LocalPlayerHUD.Instance?.Refresh(this);
         CmdSpawnBomb();
-        
+        // Optimistic, same spirit as bombAmount above - counts the attempt,
+        // not confirmed placement (CmdSpawnBomb can still reject an
+        // occupied cell and refund). Personal stats, not worth a round trip
+        // over.
+        SaveSystem.Instance?.RecordBombPlaced();
     }
     /// Minimap Method
     // public void Set_Destination(Vector3 position,bool SpawnParticle)
@@ -901,6 +970,24 @@ public abstract class CharacterBase: Health
         controlsReversed = false;
         reverseControlsRoutine = null;
     }
+    // Called the instant health hits 0 (see OnHealthDepleted) - records one
+    // death to this player's own local save (SaveSystem is per-machine, not
+    // networked, so only the owning client can act on it).
+    [TargetRpc]
+    void TargetRecordDeath(NetworkConnection target)
+    {
+        SaveSystem.Instance?.RecordDeath();
+    }
+    // Called by DestructibleBlock.Break(destroyedBy) - same "server decided
+    // it, owning client's local save has to record it" reasoning as
+    // TargetRecordDeath above. Public: DestructibleBlock lives in a
+    // different namespace/assembly area (HR.Map) and calls this directly
+    // rather than going through a Command round-trip it doesn't need.
+    [TargetRpc]
+    public void TargetRecordBlockDestroyed(NetworkConnection target)
+    {
+        SaveSystem.Instance?.RecordBlockDestroyed();
+    }
     // Called the instant health hits 0 (see OnHealthDepleted) - stops
     // whichever debuff coroutine is running on the owning client and resets
     // both flags immediately, instead of letting them expire on their own.
@@ -1012,58 +1099,61 @@ public abstract class CharacterBase: Health
         OffsetGridHighlight(mountRideHeight);
     }
     Transform gridHighlight;
+    // Measuring the original square's renderer bounds in Awake() turned out
+    // unreliable (Renderer.bounds isn't always valid that early) - exposed
+    // as a tunable instead so it can just be dialed in by eye per-prefab.
+    [SerializeField] float gridHighlightFrameSize = 0.9f;
     void OffsetGridHighlight(float deltaY)
     {
         if (gridHighlight == null) gridHighlight = transform.Find("GridHighlight");
         if (gridHighlight == null) return;
         gridHighlight.localPosition += new Vector3(0, deltaY, 0);
     }
-    Renderer gridHighlightRenderer;
-    bool gridHighlightDefaultColorCaptured;
-    Color gridHighlightDefaultColor;
-    // Fixed entry point for "recolor the floor box under this character" -
-    // every character prefab already has one (GridHighlight, see
-    // OffsetGridHighlight above), so a future skill (e.g. a cast-position
-    // indicator) just calls this instead of each one spawning its own ground
-    // decal. Same _BaseColor MaterialPropertyBlock pattern already used for
-    // mount visuals (RpcShowMountVisual) - doesn't touch sharedMaterial, so
-    // it never leaks into other characters' copies of the same material.
+    // Swaps the prefab's plain green square for a procedural 4-corner
+    // "target lock" frame (same shared builder as TutorialWaypointMarker) -
+    // every character prefab already has a GridHighlight child positioned
+    // correctly at floor height, so this only hides its existing renderer(s)
+    // and adds the new frame geometry under it, without touching the
+    // prefab asset itself.
+    void ReplaceGridHighlightWithCornerFrame()
+    {
+        if (gridHighlight == null) gridHighlight = transform.Find("GridHighlight");
+        if (gridHighlight == null)
+        {
+            Debug.LogWarning($"{name}: no direct child named 'GridHighlight' - corner frame not added.", this);
+            return;
+        }
+        foreach (Renderer rend in gridHighlight.GetComponentsInChildren<Renderer>())
+        {
+            rend.enabled = false;
+        }
+        ProceduralShapes.BuildCornerFrame(gridHighlight, gridHighlightFrameSize, color: Color.green);
+    }
+    // Fixed entry point for "recolor the floor marker under this character" -
+    // every character prefab already has one (GridHighlight, now the corner
+    // frame ReplaceGridHighlightWithCornerFrame builds above instead of the
+    // old flat square), so a future skill (e.g. a cast-position indicator)
+    // just calls this instead of each one spawning its own ground decal.
+    // Targets every bar's renderer under the frame - BuildCornerFrame already
+    // gives each one its own Material instance (ProceduralShapes.ApplyColor),
+    // so recoloring here never leaks into another character's copy. The
+    // original (now-disabled) flat square renderer is skipped via the
+    // `rend.enabled` check, so it's never mistaken for the visible frame.
     public void SetGridHighlightColor(Color color)
     {
-        if (!TryGetGridHighlightRenderer()) return;
-        if (!gridHighlightDefaultColorCaptured)
+        if (gridHighlight == null) gridHighlight = transform.Find("GridHighlight");
+        if (gridHighlight == null) return;
+        foreach (Renderer rend in gridHighlight.GetComponentsInChildren<Renderer>())
         {
-            MaterialPropertyBlock current = new MaterialPropertyBlock();
-            gridHighlightRenderer.GetPropertyBlock(current);
-            gridHighlightDefaultColor = gridHighlightRenderer.sharedMaterial != null && gridHighlightRenderer.sharedMaterial.HasProperty("_BaseColor")
-                ? gridHighlightRenderer.sharedMaterial.GetColor("_BaseColor")
-                : Color.white;
-            gridHighlightDefaultColorCaptured = true;
+            if (rend.enabled) ProceduralShapes.ApplyColor(rend, color);
         }
-        ApplyGridHighlightColor(color);
     }
-    // Reverts whatever SetGridHighlightColor last set, back to this
-    // character's own original color - the counterpart every caller of
+    // Reverts whatever SetGridHighlightColor last set, back to the frame's
+    // own default color - the counterpart every caller of
     // SetGridHighlightColor should call once its reason for recoloring ends.
     public void ResetGridHighlightColor()
     {
-        if (!gridHighlightDefaultColorCaptured) return;
-        ApplyGridHighlightColor(gridHighlightDefaultColor);
-    }
-    void ApplyGridHighlightColor(Color color)
-    {
-        MaterialPropertyBlock block = new MaterialPropertyBlock();
-        gridHighlightRenderer.GetPropertyBlock(block);
-        block.SetColor("_BaseColor", color);
-        gridHighlightRenderer.SetPropertyBlock(block);
-    }
-    bool TryGetGridHighlightRenderer()
-    {
-        if (gridHighlightRenderer != null) return true;
-        if (gridHighlight == null) gridHighlight = transform.Find("GridHighlight");
-        if (gridHighlight == null) return false;
-        gridHighlightRenderer = gridHighlight.GetComponentInChildren<Renderer>();
-        return gridHighlightRenderer != null;
+        SetGridHighlightColor(Color.green);
     }
     // Movement is client-authoritative, so both the speed modifier and the
     // stagger's movement lock have to be applied here on the owning client,
@@ -1173,6 +1263,18 @@ public abstract class CharacterBase: Health
         {
             bomb.SetLeavesLingeringFire(bombFireLingerDuration, bombFireTickInterval);
         }
+
+        // Tutorial full-control flow (see LevelEventTrigger.LeftBombBlastRadius):
+        // only levels that actually author that trigger hold the fuse open -
+        // every other solo level keeps the normal timer-based explosion.
+        Network_Manager manager = Network_Manager.singleton as Network_Manager;
+        if (manager != null && manager.SoloModeActive && manager.CurrentSoloLevel != null
+            && manager.CurrentSoloLevel.Events.Exists(e => e.Trigger == LevelEventTrigger.LeftBombBlastRadius))
+        {
+            bomb.HoldFuse();
+            manager.TutorialBomb = bomb;
+        }
+
         NetworkServer.Spawn(bomb.gameObject);
         // Already server-side here (unlike movement above) - set directly,
         // no Command round-trip needed. Only reached past the occupied-cell

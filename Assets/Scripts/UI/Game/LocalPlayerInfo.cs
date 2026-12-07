@@ -33,12 +33,14 @@ public class LocalPlayerInfo : NetworkBehaviour
     {
         Time_Text.text = Time_format();
 
-        // Server-authoritative - once time's up, end the match (a draw,
-        // same 5s-then-lobby flow as CheckGameOver()'s last-one-standing case).
-        if (isServer && !matchEnded && GetRemaining() <= 0)
+        // Server-authoritative - once time's up, don't end the match
+        // outright: Sudden Death seals the map off ring by ring instead,
+        // only actually ending the match once that concludes (see
+        // Network_Manager.StartSuddenDeath).
+        if (isServer && !matchEnded && GameSettings.Instance != null && GameSettings.Instance.MatchTimerArmed && GetRemaining() <= 0)
         {
             matchEnded = true;
-            Manager.EndMatch();
+            Manager.StartSuddenDeath();
         }
     }
     // Anchored on GameSettings.matchCountdownEndTime (the same instant

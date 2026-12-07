@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using Mirror;
 using HR.Map;
+using HR.Object.Skill;
 
 namespace HR.Object.Player{
 // Time Rewind: continuously records her own position server-side (see
@@ -65,7 +66,17 @@ public class KroniiSkill : CharacterSkillBase
 
         Vector3 oldest = history[0].position;
         Vector2Int cell = GridManager.Instance.WorldToGrid(oldest);
-        if (GridManager.Instance.IsOccupied(cell) || GridManager.Instance.IsPlayerAt(cell)) return false;
+
+        // A bomb sitting exactly on the destination isn't a real blocker -
+        // ClearBombsAround below defuses it along with the rest of the 3x3
+        // (its own center is included in that sweep), same as any bomb next
+        // door. Without this carve-out, IsOccupied treated Bomb the same as
+        // Wall/Destructible and the skill just silently refused to activate
+        // whenever the rewind landed back on her own bomb.
+        bool isBombAtDest = GridManager.Instance.TryGetCell(cell, out GridCell destCell) && destCell.type == CellType.Bomb;
+        if ((!isBombAtDest && GridManager.Instance.IsOccupied(cell)) || GridManager.Instance.IsPlayerAt(cell)) return false;
+
+        ClearBombsAround(cell);
 
         // Newest-first, oldest-last - RewindRoutine walks this front to
         // back, which plays the recorded path backwards through time and
@@ -83,6 +94,28 @@ public class KroniiSkill : CharacterSkillBase
         history.Clear();
         nextUsableTime = Time.time + RecordWindowSeconds;
         return true;
+    }
+
+    // Clears every bomb in the 3x3 area centered on where the rewind is
+    // about to land - without this, the destination cell itself being free
+    // (checked above) doesn't mean it's actually SAFE, e.g. a bomb placed
+    // right next to it sometime during the window she's un-recording could
+    // still catch her the instant she arrives. Defused, not detonated -
+    // this is a rescue, not a free attack.
+    void ClearBombsAround(Vector2Int center)
+    {
+        for (int dx = -1; dx <= 1; dx++)
+        {
+            for (int dz = -1; dz <= 1; dz++)
+            {
+                Vector2Int nearby = center + new Vector2Int(dx, dz);
+                if (GridManager.Instance.TryGetCell(nearby, out GridCell cell) && cell.type == CellType.Bomb)
+                {
+                    BombBase bomb = cell.GetComponent<BombBase>();
+                    if (bomb != null) bomb.Defuse();
+                }
+            }
+        }
     }
 
     // Same client-authoritative-NetworkTransform reasoning as Korone's Jump

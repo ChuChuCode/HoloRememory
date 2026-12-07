@@ -21,227 +21,741 @@ MonoBehaviour:
   - m_Id: 3585831067648
     m_Localized: "\u8A00\u8A9E"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778673
   - m_Id: 15292875923456
     m_Localized: "\u65E5\u672C\u8A9E"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778674
   - m_Id: 23337194479616
     m_Localized: "\u4F55\u304B\u30AD\u30FC\u3092\u62BC\u3057\u3066\u304F\u3060\u3055\u3044"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778675
   - m_Id: 23337198673920
     m_Localized: "\u30B7\u30F3\u30B0\u30EB"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778676
   - m_Id: 23337198673921
     m_Localized: "\u30DE\u30EB\u30C1"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778677
   - m_Id: 23337198673922
     m_Localized: "\u8A2D\u5B9A"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778678
   - m_Id: 23337198673923
     m_Localized: "\u30AF\u30EC\u30B8\u30C3\u30C8"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778679
   - m_Id: 23337198673924
     m_Localized: "\u7D42\u4E86"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778680
   - m_Id: 23337198673925
     m_Localized: "\u30DB\u30B9\u30C8"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778681
   - m_Id: 23337202868224
     m_Localized: "\u30EB\u30FC\u30E0\u30EA\u30B9\u30C8"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778682
   - m_Id: 23337202868225
     m_Localized: "\u30AF\u30A4\u30C3\u30AF\u30DE\u30C3\u30C1"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778683
   - m_Id: 23337202868226
     m_Localized: "\u30DE\u30B9\u30BF\u30FC\u97F3\u91CF"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778684
   - m_Id: 23337202868227
     m_Localized: "\u97F3\u697D"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778685
   - m_Id: 23337202868228
     m_Localized: "\u52B9\u679C\u97F3"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778686
   - m_Id: 23337202868229
     m_Localized: "\u30DC\u30A4\u30B9"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778687
   - m_Id: 23337202868230
     m_Localized: "\u30ED\u30B0\u3092\u8868\u793A"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778688
   - m_Id: 23337202868231
     m_Localized: "\u90E8\u5C4B\u540D"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778689
   - m_Id: 23337202868232
     m_Localized: "\u30D1\u30B9\u30EF\u30FC\u30C9"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778690
   - m_Id: 23337202868233
     m_Localized: "\u30C6\u30AD\u30B9\u30C8\u3092\u5165\u529B..."
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778691
   - m_Id: 23337202868234
     m_Localized: "\u8868\u793A"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778692
   - m_Id: 23337202868235
     m_Localized: "\u516C\u958B\u8A2D\u5B9A"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778693
   - m_Id: 23337202868236
     m_Localized: "\u30B2\u30FC\u30E0\u30E2\u30FC\u30C9"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778694
   - m_Id: 23337202868237
     m_Localized: "\u516C\u958B"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778695
   - m_Id: 23337202868238
     m_Localized: "\u30D5\u30EC\u30F3\u30C9\u306E\u307F"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778696
   - m_Id: 23337202868239
     m_Localized: "\u62DB\u5F85\u5236"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778697
   - m_Id: 23337202868240
     m_Localized: "\u30EF\u30F3\u30E9\u30A4\u30D5"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778698
   - m_Id: 23337202868241
     m_Localized: "\u30DE\u30EB\u30C1\u30E9\u30A4\u30D5"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778699
   - m_Id: 23337202868242
     m_Localized: "\u4F53\u529B\u30E2\u30FC\u30C9"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778700
   - m_Id: 23337202868243
     m_Localized: "\u623B\u308B"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778701
   - m_Id: 23337202868244
     m_Localized: "\u4FDD\u5B58"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778702
   - m_Id: 23337202868245
     m_Localized: "\u30AD\u30E3\u30F3\u30BB\u30EB"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778703
   - m_Id: 23337202868246
     m_Localized: "\u4F5C\u6210"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778704
   - m_Id: 2233059989512192
     m_Localized: "{0}\u306E\u30ED\u30D3\u30FC"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778705
   - m_Id: 2233060069203968
     m_Localized: "\u30D7\u30EC\u30A4\u30E4\u30FC"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778706
   - m_Id: 2237301819170816
     m_Localized: "\u30E2\u30FC\u30C9"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778707
   - m_Id: 2237301882085376
     m_Localized: "\u6642\u9593"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778708
   - m_Id: 2237301882085377
     m_Localized: "\u6E96\u5099\u5B8C\u4E86"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778709
   - m_Id: 2237301890473984
     m_Localized: "\u30AA\u30D7\u30B7\u30E7\u30F3"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778710
   - m_Id: 2237301890473985
     m_Localized: "\u9001\u4FE1"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778711
   - m_Id: 2938933401870336
     m_Localized: "\u6E96\u5099\u89E3\u9664"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778712
   - m_Id: 2938933443813376
     m_Localized: "\u30B9\u30BF\u30FC\u30C8"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778713
   - m_Id: 4744694679461888
     m_Localized: Key Bindings
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778714
   - m_Id: 4744694696239104
     m_Localized: Key Bindings
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778715
   - m_Id: 4744694696239105
     m_Localized: "\u4E0A"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778716
   - m_Id: 4744694696239106
     m_Localized: "\u4E0B"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778717
   - m_Id: 4744694696239107
     m_Localized: "\u5DE6"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778718
   - m_Id: 4744694696239108
     m_Localized: "\u53F3"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778719
   - m_Id: 4744694696239109
     m_Localized: "\u7206\u5F3E\u8A2D\u7F6E"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778720
   - m_Id: 4744694696239110
     m_Localized: "\u30B9\u30AD\u30EB"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778721
   - m_Id: 4744694696239111
     m_Localized: Rebind
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778722
   - m_Id: 4744694696239112
     m_Localized: Press key
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778723
   - m_Id: 4744694696239113
     m_Localized: In use
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778724
   - m_Id: 4744694696239114
     m_Localized: Reset to Default
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778725
   - m_Id: 5111042756567040
     m_Localized: "\u30AD\u30E3\u30F3\u30BB\u30EB"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778726
   - m_Id: 7995123055976448
     m_Localized: "\u7121\u5236\u9650"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778727
   - m_Id: 9138953864077312
     m_Localized: "Steam\u304C\u691C\u51FA\u3055\u308C\u307E\u305B\u3093\u3002Steam\u3092\u8D77\u52D5\u3057\u3066\u304B\u3089\u30B2\u30FC\u30E0\u3092\u518D\u8D77\u52D5\u3057\u3066\u304F\u3060\u3055\u3044\u3002"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778728
+  - m_Id: 2953170694168576
+    m_Localized: 
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778729
+  - m_Id: 2954805445124096
+    m_Localized: 
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778730
+  - m_Id: 2954805457707008
+    m_Localized: 
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778731
+  - m_Id: 2954805457707009
+    m_Localized: 
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778732
+  - m_Id: 2954805457707010
+    m_Localized: 
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778733
+  - m_Id: 2954805461901312
+    m_Localized: 
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778734
+  - m_Id: 2954805461901313
+    m_Localized: 
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778735
+  - m_Id: 2954805466095616
+    m_Localized: 
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778736
+  - m_Id: 2954805466095617
+    m_Localized: 
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778737
+  - m_Id: 2954805466095618
+    m_Localized: 
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778738
+  - m_Id: 2954805466095619
+    m_Localized: 
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778739
+  - m_Id: 2954805466095620
+    m_Localized: 
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778740
+  - m_Id: 2954805470289920
+    m_Localized: 
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778741
+  - m_Id: 2954805470289921
+    m_Localized: 
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778742
+  - m_Id: 2954805470289922
+    m_Localized: 
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778743
+  - m_Id: 2954805470289923
+    m_Localized: 
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778744
+  - m_Id: 2954805470289924
+    m_Localized: 
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778745
+  - m_Id: 2954805470289925
+    m_Localized: 
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778746
+  - m_Id: 2954805470289926
+    m_Localized: 
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778747
+  - m_Id: 2954805470289927
+    m_Localized: 
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778748
+  - m_Id: 2954805470289928
+    m_Localized: 
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778749
+  - m_Id: 14471748276035584
+    m_Localized: "{0}\u304C\u5165\u5BA4\u3057\u307E\u3057\u305F"
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778750
+  - m_Id: 14471748305395712
+    m_Localized: "{0}\u304C\u9000\u5BA4\u3057\u307E\u3057\u305F"
+    m_Metadata:
+      m_Items:
+      - rid: 8227986847957778751
+  - m_Id: 14716302510104576
+    m_Localized: "\u30AA\u30F3"
+    m_Metadata:
+      m_Items:
+      - rid: 8227986862561820686
+  - m_Id: 14716302539464704
+    m_Localized: "\u30AA\u30D5"
+    m_Metadata:
+      m_Items:
+      - rid: 8227986862561820687
+  - m_Id: 14719645831766016
+    m_Localized: "\u88DC\u7D66"
+    m_Metadata:
+      m_Items:
+      - rid: 8227986862561820700
   references:
     version: 2
-    RefIds: []
+    RefIds:
+    - rid: 8227986847957778673
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778674
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778675
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778676
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778677
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778678
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778679
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778680
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778681
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778682
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778683
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778684
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778685
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778686
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778687
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778688
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778689
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778690
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778691
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778692
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778693
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778694
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778695
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778696
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778697
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778698
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778699
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778700
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778701
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778702
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778703
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778704
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778705
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778706
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778707
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778708
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778709
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778710
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778711
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778712
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778713
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778714
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778715
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778716
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778717
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778718
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778719
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778720
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778721
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778722
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778723
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778724
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778725
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778726
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778727
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778728
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778729
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778730
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778731
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778732
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778733
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778734
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778735
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778736
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778737
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778738
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778739
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778740
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778741
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778742
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778743
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778744
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778745
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778746
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778747
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778748
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778749
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778750
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778751
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986862561820686
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986862561820687
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986862561820700
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 

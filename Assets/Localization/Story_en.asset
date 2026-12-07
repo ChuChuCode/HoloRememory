@@ -21,39 +21,102 @@ MonoBehaviour:
   - m_Id: 33083613184
     m_Localized: Watame
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778761
   - m_Id: 33129750528
     m_Localized: Tutorial
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778762
   - m_Id: 33129750529
     m_Localized: Welcome to the tutorial!
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778763
   - m_Id: 33129750530
     m_Localized: Try moving around with the arrow keys first.
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778764
   - m_Id: 33129750531
     m_Localized: Follow the path to the end - something will be blocking the way.
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778765
   - m_Id: 794857902694400
     m_Localized: Move around
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778766
   - m_Id: 794858108215296
     m_Localized: Place a bomb to break the block ahead
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778767
   - m_Id: 794858108215297
-    m_Localized: Pick up the item that dropped
+    m_Localized: Walk onto where the block was destroyed
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778768
   - m_Id: 794858112409600
     m_Localized: Well done! Tutorial complete - ready for the real levels?
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 8227986847957778769
+  - m_Id: 6428089043492864
+    m_Localized: The bomb's about to blow! Get out of the blast radius
+    m_Metadata:
+      m_Items:
+      - rid: 8227986862561820702
+  - m_Id: 6553533101219840
+    m_Localized: The block's destroyed - head to the exit to finish the tutorial!
+    m_Metadata:
+      m_Items:
+      - rid: 8227986862561820715
   references:
     version: 2
-    RefIds: []
+    RefIds:
+    - rid: 8227986847957778761
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778762
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778763
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778764
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778765
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778766
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778767
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778768
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986847957778769
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986862561820702
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 
+    - rid: 8227986862561820715
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 

@@ -55,6 +55,10 @@ public class SteamLobby : MonoBehaviour
     // Dropdown option order must match GameSettings.TimeLimitOptions
     // index-for-index - same reasoning as HostModeDropdown/modeOptions above.
     [SerializeField] TMP_Dropdown HostTimeLimitDropdown;
+    // Same "optional, read at HostLobby() time" convention as the fields
+    // above - unassigned (or left checked) just keeps GameSettings'
+    // SupplyRunEnabled default of true.
+    [SerializeField] Toggle HostSupplyRunToggle;
     private Network_Manager manager;
 
     public Network_Manager Manager
@@ -253,6 +257,10 @@ public class SteamLobby : MonoBehaviour
         if (HostTimeLimitDropdown != null && HostTimeLimitDropdown.value < GameSettings.TimeLimitOptions.Length)
         {
             Network_Manager.PendingInitialTimeLimit = GameSettings.TimeLimitOptions[HostTimeLimitDropdown.value];
+        }
+        if (HostSupplyRunToggle != null)
+        {
+            Network_Manager.PendingInitialSupplyRunEnabled = HostSupplyRunToggle.isOn;
         }
 
         SteamMatchmaking.CreateLobby(visibility, Manager.maxConnections);

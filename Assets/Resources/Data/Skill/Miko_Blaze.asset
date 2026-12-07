@@ -20,6 +20,6 @@ MonoBehaviour:
   RegenAmount: 1
   RegenInterval: 3
   WindUpTime: 0
-  WindowSeconds: 5
+  WindowSeconds: 3
   LingerDuration: 0.75
   TickInterval: 0.25

@@ -28,5 +28,17 @@ public class MapConfig : ScriptableObject
     public TextAsset MapFile;
     // Optional - null uses MapLoader's own default palette.
     public MapBlockPalette PaletteOverride;
+
+    // PvP is 0/default on purpose - every existing map asset predates this
+    // field and has no serialized value for it yet, so they all fall back to
+    // this one on load. Only Tutorial/Test maps need to actually set theirs.
+    public enum MapCategory { PvP, Tutorial, Test }
+    // Every category is still auto-loaded into Network_Manager.mapConfigList
+    // (ChangeScene/MapLoader need to find it by MapId regardless of category)
+    // - this only decides whether it shows up in the Lobby's own map
+    // carousel, see Network_Manager.SelectableMapList. Tutorial/Test maps are
+    // only ever reached through their own dedicated entry point (Solo Mode's
+    // LevelConfig, or hand-picked for dev testing).
+    public MapCategory Category;
 }
 }

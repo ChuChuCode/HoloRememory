@@ -1,6 +1,7 @@
 using Mirror;
 using UnityEngine;
 using HR.Network;
+using HR.Object.Player;
 
 namespace HR.Map{
 [RequireComponent(typeof(GridCell))]
@@ -26,31 +27,66 @@ public class DestructibleBlock : NetworkBehaviour
     public bool guaranteedDrop = false;
 
     // SP no longer comes from destroying blocks - it passively regenerates
-    // over time instead (see CharacterSkillBase.RegenRoutine), so this no
-    // longer needs to know who broke it.
+    // over time instead (see CharacterSkillBase.RegenRoutine). destroyedBy
+    // is optional (null for a chain reaction with no clear single owner,
+    // or any other call site that doesn't track it) and is only used to
+    // credit a personal stat (SaveSystem.RecordBlockDestroyed) - nothing
+    // else here depends on it.
     [Server]
-    public void Break()
+    public void Break(CharacterBase destroyedBy = null)
     {
+        Vector2Int coord = GridManager.Instance.WorldToGrid(transform.position);
+
+        if (destroyedBy != null) destroyedBy.TargetRecordBlockDestroyed(destroyedBy.connectionToClient);
+
         if (mountPrefabs != null && mountPrefabs.Length > 0 && Random.value < mountDropChance)
         {
-            DropItem(mountPrefabs[Random.Range(0, mountPrefabs.Length)]);
+            DropItem(mountPrefabs[Random.Range(0, mountPrefabs.Length)], coord);
         }
         else if (debuffPrefabs != null && debuffPrefabs.Length > 0 && Random.value < debuffDropChance)
         {
-            DropItem(debuffPrefabs[Random.Range(0, debuffPrefabs.Length)]);
+            DropItem(debuffPrefabs[Random.Range(0, debuffPrefabs.Length)], coord);
         }
         else if (itemPrefabs != null && itemPrefabs.Length > 0 && (guaranteedDrop || Random.value < dropChance))
         {
-            DropItem(itemPrefabs[Random.Range(0, itemPrefabs.Length)]);
+            DropItem(itemPrefabs[Random.Range(0, itemPrefabs.Length)], coord);
+        }
+
+        // Solo Mode tutorial-trigger (see LevelEventTrigger.ReachedBlockPosition) -
+        // recorded regardless of game mode/item drop, harmless when nothing reads it.
+        // Prefers an authored ExitMarker ('E' in the text map) over the
+        // block's own coordinate - a level's exit isn't always right where
+        // the block itself stood (e.g. a newly-opened doorway elsewhere on
+        // the map), so an ExitMarker lets the level say so explicitly; a map
+        // with no 'E' symbol has none in the scene, so this falls back to
+        // today's behavior unchanged.
+        ExitMarker exitMarker = FindObjectOfType<ExitMarker>();
+        Vector2Int exitCoord = exitMarker != null ? GridManager.Instance.WorldToGrid(exitMarker.transform.position) : coord;
+        Network_Manager manager = Network_Manager.singleton as Network_Manager;
+        if (manager != null) manager.LastDestroyedBlockCoord = exitCoord;
+
+        // Visual "walk here" marker - Solo Mode only. TutorialWaypointMarker
+        // builds its own visuals from primitives in Awake(), so there's no
+        // prefab asset to wire up here, just a bare GameObject. Plain
+        // Instantiate() (not NetworkServer.Spawn): Solo is always
+        // host+client in the same process, so this purely cosmetic object
+        // never needs to reach another client. Network_Manager destroys it
+        // once the player actually reaches this coord (see IsEventTriggered).
+        if (manager != null && manager.SoloModeActive)
+        {
+            // Replaces the "approach the block" marker ShowApproachWaypoint
+            // left standing nearby - without this it'd linger forever, never
+            // reached (nothing points at it once the block is gone).
+            if (manager.LastDestroyedBlockMarker != null) Destroy(manager.LastDestroyedBlockMarker);
+            Vector3 markerPosition = GridManager.Instance.GridToWorld(exitCoord);
+            GameObject marker = new GameObject("TutorialWaypointMarker", typeof(TutorialWaypointMarker));
+            marker.transform.position = markerPosition;
+            manager.LastDestroyedBlockMarker = marker;
         }
 
         // guaranteedDrop also marks this as THE tutorial's own block - tell
         // Network_Manager so LevelEventTrigger.BlockDestroyed can fire.
-        if (guaranteedDrop)
-        {
-            Network_Manager manager = NetworkManager.singleton as Network_Manager;
-            if (manager != null) manager.TutorialBlockDestroyed = true;
-        }
+        if (guaranteedDrop && manager != null) manager.TutorialBlockDestroyed = true;
 
         // Don't rely solely on NetworkServer.Destroy's scene-object handling
         // (SetActive(false), synced to clients as a separate message) -
@@ -68,7 +104,7 @@ public class DestructibleBlock : NetworkBehaviour
         NetworkServer.Destroy(gameObject);
     }
 
-    void DropItem(GameObject prefab)
+    void DropItem(GameObject prefab, Vector2Int coord)
     {
         // Destructible blocks can be scaled tall (obstacleLayers), so
         // transform.position may sit well above ground level - drop the
@@ -76,7 +112,6 @@ public class DestructibleBlock : NetworkBehaviour
         // explosion segments), or its collider never overlaps a blast.
         // +0.25 so the placeholder sphere (0.25 radius) sits on top of
         // the floor instead of clipping half into it.
-        Vector2Int coord = GridManager.Instance.WorldToGrid(transform.position);
         Vector3 dropPosition = GridManager.Instance.GridToWorld(coord) + Vector3.up * 0.25f;
 
         GameObject item = Instantiate(prefab, dropPosition, Quaternion.identity);
