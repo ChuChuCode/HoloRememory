@@ -57,6 +57,11 @@ public abstract class CharacterBase: Health
     [SyncVar(hook = nameof(OnLivesChanged))] public int lives = 1;
     [SerializeField] float respawnDelay = 3f;
     [SyncVar(hook = nameof(OnWaitingToRespawnChanged))] bool isWaitingToRespawn;
+    // Read by Network_Manager.IsEventTriggered (LevelEventTrigger.
+    // PlayerRespawning) - lets a solo level react to "the player just burned
+    // a life and is about to respawn" without needing a Tutorial* flag of
+    // its own.
+    public bool IsWaitingToRespawn => isWaitingToRespawn;
     // Match-flow lock (start-of-match countdown, match-over) - separate
     // from isSkillLocked (a short self-clearing movement lock tied to an
     // in-progress skill animation/mount hop). Set/cleared by Network_Manager,
@@ -95,6 +100,19 @@ public abstract class CharacterBase: Health
     // facing/rotation system.
     Vector2Int facingDir = Vector2Int.down;
     public Vector2Int FacingDir => facingDir;
+
+    // How long this client has been holding movement into an adjacent
+    // PushableBlock - purely a local "when to actually ask the server"
+    // timer (see CheckPushableBlock), not authoritative; the server
+    // re-validates adjacency/occupancy itself before actually moving
+    // anything (CmdTryPushBlock).
+    float pushChargeElapsed;
+    Vector2Int pushChargeDirection;
+    // Guards CmdTryPushBlock so holding the direction keeps sending at most
+    // one request, not one every FixedUpdate tick - cleared the instant the
+    // charge resets (direction changed, let go, or no longer facing a
+    // pushable cell).
+    bool pushRequestSent;
 
     [Header("Debuff")]
     [SerializeField] float debuffDuration = 10f;
@@ -591,6 +609,68 @@ public abstract class CharacterBase: Health
         {
             transform.rotation = Quaternion.LookRotation(new Vector3(moveVector.x, 0, moveVector.y));
         }
+
+        CheckPushableBlock();
+    }
+    // Client-side "when should I actually ask the server to push" timer -
+    // the server (CmdTryPushBlock/PushableBlock.TryPush) re-validates
+    // everything itself before actually moving anything, so this only has
+    // to be a reasonable local approximation of "has this player been
+    // walking into the block long enough", not authoritative.
+    void CheckPushableBlock()
+    {
+        if (moveVector == Vector2.zero)
+        {
+            ResetPushCharge();
+            return;
+        }
+
+        Vector2Int myCell = GridManager.Instance.WorldToGrid(transform.position);
+        Vector2Int targetCell = myCell + facingDir;
+        if (!GridManager.Instance.TryGetCell(targetCell, out GridCell cell) || cell.type != CellType.Pushable)
+        {
+            ResetPushCharge();
+            return;
+        }
+
+        PushableBlock block = cell.GetComponent<PushableBlock>();
+        if (block == null)
+        {
+            ResetPushCharge();
+            return;
+        }
+
+        if (pushChargeDirection != facingDir)
+        {
+            pushChargeDirection = facingDir;
+            pushChargeElapsed = 0f;
+            pushRequestSent = false;
+        }
+        pushChargeElapsed += Time.fixedDeltaTime;
+
+        if (!pushRequestSent && pushChargeElapsed >= block.PushHoldDuration)
+        {
+            pushRequestSent = true;
+            CmdTryPushBlock(facingDir);
+        }
+    }
+    void ResetPushCharge()
+    {
+        pushChargeElapsed = 0f;
+        pushRequestSent = false;
+    }
+    // Re-derives everything server-side instead of trusting the client's
+    // own notion of "which cell, which block" - the client's push-charge
+    // timer above is just pacing (when to even send this), not authority.
+    [Command]
+    void CmdTryPushBlock(Vector2Int direction)
+    {
+        Vector2Int myCell = GridManager.Instance.WorldToGrid(transform.position);
+        Vector2Int targetCell = myCell + direction;
+        if (!GridManager.Instance.TryGetCell(targetCell, out GridCell cell) || cell.type != CellType.Pushable) return;
+
+        PushableBlock block = cell.GetComponent<PushableBlock>();
+        block?.TryPush(direction, this);
     }
     protected virtual void NormalAttack()
     {
@@ -937,6 +1017,53 @@ public abstract class CharacterBase: Health
         if (gridHighlight == null) gridHighlight = transform.Find("GridHighlight");
         if (gridHighlight == null) return;
         gridHighlight.localPosition += new Vector3(0, deltaY, 0);
+    }
+    Renderer gridHighlightRenderer;
+    bool gridHighlightDefaultColorCaptured;
+    Color gridHighlightDefaultColor;
+    // Fixed entry point for "recolor the floor box under this character" -
+    // every character prefab already has one (GridHighlight, see
+    // OffsetGridHighlight above), so a future skill (e.g. a cast-position
+    // indicator) just calls this instead of each one spawning its own ground
+    // decal. Same _BaseColor MaterialPropertyBlock pattern already used for
+    // mount visuals (RpcShowMountVisual) - doesn't touch sharedMaterial, so
+    // it never leaks into other characters' copies of the same material.
+    public void SetGridHighlightColor(Color color)
+    {
+        if (!TryGetGridHighlightRenderer()) return;
+        if (!gridHighlightDefaultColorCaptured)
+        {
+            MaterialPropertyBlock current = new MaterialPropertyBlock();
+            gridHighlightRenderer.GetPropertyBlock(current);
+            gridHighlightDefaultColor = gridHighlightRenderer.sharedMaterial != null && gridHighlightRenderer.sharedMaterial.HasProperty("_BaseColor")
+                ? gridHighlightRenderer.sharedMaterial.GetColor("_BaseColor")
+                : Color.white;
+            gridHighlightDefaultColorCaptured = true;
+        }
+        ApplyGridHighlightColor(color);
+    }
+    // Reverts whatever SetGridHighlightColor last set, back to this
+    // character's own original color - the counterpart every caller of
+    // SetGridHighlightColor should call once its reason for recoloring ends.
+    public void ResetGridHighlightColor()
+    {
+        if (!gridHighlightDefaultColorCaptured) return;
+        ApplyGridHighlightColor(gridHighlightDefaultColor);
+    }
+    void ApplyGridHighlightColor(Color color)
+    {
+        MaterialPropertyBlock block = new MaterialPropertyBlock();
+        gridHighlightRenderer.GetPropertyBlock(block);
+        block.SetColor("_BaseColor", color);
+        gridHighlightRenderer.SetPropertyBlock(block);
+    }
+    bool TryGetGridHighlightRenderer()
+    {
+        if (gridHighlightRenderer != null) return true;
+        if (gridHighlight == null) gridHighlight = transform.Find("GridHighlight");
+        if (gridHighlight == null) return false;
+        gridHighlightRenderer = gridHighlight.GetComponentInChildren<Renderer>();
+        return gridHighlightRenderer != null;
     }
     // Movement is client-authoritative, so both the speed modifier and the
     // stagger's movement lock have to be applied here on the owning client,

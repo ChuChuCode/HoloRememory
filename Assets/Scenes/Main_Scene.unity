@@ -6359,6 +6359,7 @@ MonoBehaviour:
   - {fileID: 9093653501188938057, guid: 2c6e4d326f8948b2bab4b459022221df, type: 3}
   - {fileID: 9093653501188938057, guid: 3feeaa9003f3455aa486491997ece012, type: 3}
   - {fileID: 6449865742343254389, guid: 1eaaec40d6db4b57ae8e0edca26afecd, type: 3}
+  - {fileID: 1940264785206898324, guid: 6a68a405280984d57bdfd7e3bff2786a, type: 3}
   exceptionsDisconnect: 1
   snapshotSettings:
     bufferTimeMultiplier: 2
@@ -6375,6 +6376,8 @@ MonoBehaviour:
   evaluationInterval: 3
   timeInterpolationGui: 0
   PlayerObject_Prefab: {fileID: 8301942137255686253, guid: 2d0034765e071ed45800b7947e13a88b, type: 3}
+  GameSettingsPrefab: {fileID: 2840437566199568605, guid: 6a68a405280984d57bdfd7e3bff2786a, type: 3}
+  bombRangeHighlightPrefab: {fileID: 100000001, guid: 8a2e644422dc4ba3bf3fe2a7b6b3f88a, type: 3}
   PlayersInfoList: []
   LocalPlayerObject: {fileID: 0}
   characterSelectComponentsList: []
@@ -22051,6 +22054,7 @@ MonoBehaviour:
   - {fileID: 9093653501188938057, guid: 2c6e4d326f8948b2bab4b459022221df, type: 3}
   - {fileID: 9093653501188938057, guid: 3feeaa9003f3455aa486491997ece012, type: 3}
   - {fileID: 6449865742343254389, guid: 1eaaec40d6db4b57ae8e0edca26afecd, type: 3}
+  - {fileID: 1940264785206898324, guid: 6a68a405280984d57bdfd7e3bff2786a, type: 3}
   exceptionsDisconnect: 1
   snapshotSettings:
     bufferTimeMultiplier: 2
@@ -22067,6 +22071,8 @@ MonoBehaviour:
   evaluationInterval: 3
   timeInterpolationGui: 0
   PlayerObject_Prefab: {fileID: 8301942137255686253, guid: 2d0034765e071ed45800b7947e13a88b, type: 3}
+  GameSettingsPrefab: {fileID: 2840437566199568605, guid: 6a68a405280984d57bdfd7e3bff2786a, type: 3}
+  bombRangeHighlightPrefab: {fileID: 100000001, guid: 8a2e644422dc4ba3bf3fe2a7b6b3f88a, type: 3}
   PlayersInfoList: []
   LocalPlayerObject: {fileID: 0}
   characterSelectComponentsList: []

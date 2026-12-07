@@ -17,11 +17,17 @@ MonoBehaviour:
     Expression: Normal
     SpeakerNameKey: story_speaker_watame
     TextKey: story_level_1_intro_line_1
+    ShowControlIcon: 0
+    ControlKey: 0
   - Character: {fileID: 11400000, guid: 542ef61177584e5ea3b012db2952cb60, type: 2}
     Expression: Normal
     SpeakerNameKey: story_speaker_watame
     TextKey: story_level_1_intro_line_2
+    ShowControlIcon: 1
+    ControlKey: 0
   - Character: {fileID: 11400000, guid: 542ef61177584e5ea3b012db2952cb60, type: 2}
     Expression: Normal
     SpeakerNameKey: story_speaker_watame
     TextKey: story_level_1_intro_line_3
+    ShowControlIcon: 0
+    ControlKey: 0

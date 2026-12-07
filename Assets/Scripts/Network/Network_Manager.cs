@@ -14,12 +14,27 @@ using HR.Map;
 using HR.Object.Minions;
 using HR.Story;
 using HR.Save;
+using HR.Global;
+using UnityEngine.InputSystem;
+using HR.Object.Skill;
 
 namespace HR.Network{
 public class Network_Manager : NetworkManager
 {
     [Header("Lobby")]
     [SerializeField] PlayerObject PlayerObject_Prefab;
+    // Same component Lobby_Scene's own GameSettings GameObject uses, pulled
+    // out into a prefab so OnStartServer (below) can spawn it immediately on
+    // ANY server start - Solo Mode never loads Lobby_Scene (see
+    // StartSoloLevel), so it can no longer rely on that scene's copy to ever
+    // spawn. Must also be added to this component's own "Registered
+    // Spawnable Prefabs" list in the Inspector (Mirror requires that for any
+    // prefab spawned from code, not just ones received over the network).
+    [SerializeField] GameSettings GameSettingsPrefab;
+    // Local-only visual (never NetworkServer.Spawn'd) - same ground-tile
+    // marker Rui's Hawk Eye skill already uses to preview a bomb's blast
+    // range, reused here for LevelEventAction.ShowBombRangeWarning.
+    [SerializeField] GameObject bombRangeHighlightPrefab;
     public const int MaxPlayers = 8; // Number of selectable team colors (1..MaxPlayers) - teams can hold any number of players
     public List<PlayerObject> PlayersInfoList = new List<PlayerObject>();
     public PlayerObject LocalPlayerObject;
@@ -36,6 +51,12 @@ public class Network_Manager : NetworkManager
     // touching the existing multiplayer paths.
     public bool SoloModeActive;
     public LevelConfig CurrentSoloLevel;
+    // Set by DestructibleBlock.Break() when the one block it marked
+    // guaranteedDrop (the tutorial's own, see MapLoader's 'Y' cell) is
+    // destroyed - read by IsEventTriggered(LevelEventTrigger.BlockDestroyed).
+    // Reset to false at the start of each match (OnServerSceneChanged's
+    // "Game" branch) alongside matchEnding.
+    public bool TutorialBlockDestroyed;
     public List<CharacterBase> Player_List = new List<CharacterBase>();
     // Populated/cleaned up by Minion itself (Awake/OnDestroy) - same
     // per-machine local list pattern as Player_List, read by
@@ -99,12 +120,39 @@ public class Network_Manager : NetworkManager
         }
         base.Awake();
     }
+    // GameSettings used to only ever exist as a scene object placed inside
+    // Lobby_Scene, spawned whenever Mirror's own NetworkServer.SpawnObjects()
+    // ran for that scene. That's no longer good enough now that Solo Mode
+    // skips Lobby_Scene entirely (see StartSoloLevel) - MapLoader,
+    // LocalPlayerInfo, MatchCountdownUI, etc. all assume GameSettings.Instance
+    // exists for the whole match. Spawning it here instead - on literally any
+    // server start (solo, multiplayer host, or a dedicated Edgegap server) -
+    // covers Solo too, and runs before OnServerAddPlayer/OnServerSceneChanged
+    // either way need it.
+    //
+    // For multiplayer this is a no-op: by the time OnStartServer fires here,
+    // Lobby_Scene (and its own scene-placed GameSettings) has already loaded,
+    // so GameSettings.Instance is already set and this guard skips spawning
+    // a second one.
+    public override void OnStartServer()
+    {
+        base.OnStartServer();
+        if (GameSettings.Instance == null && GameSettingsPrefab != null)
+        {
+            GameObject gameSettings = Instantiate(GameSettingsPrefab.gameObject);
+            NetworkServer.Spawn(gameSettings);
+        }
+    }
     public override void OnServerAddPlayer(NetworkConnectionToClient conn)
     {
         // A match already running has no spectator/late-join state to put a
         // fresh connection into - rather than leaving it connected with no
-        // player object (silently stuck), reject it outright.
-        if (SceneManager.GetActiveScene().name != "Lobby_Scene")
+        // player object (silently stuck), reject it outright. Solo Mode
+        // never loads Lobby_Scene at all (see StartSoloLevel) - its one and
+        // only connection (the host itself) arrives straight from whatever
+        // scene Solo Mode was started from, so it's exempted from this gate
+        // instead of being rejected.
+        if (SceneManager.GetActiveScene().name != "Lobby_Scene" && !SoloModeActive)
         {
             conn.Disconnect();
             return;
@@ -141,11 +189,11 @@ public class Network_Manager : NetworkManager
             // PlayersInfoList.Add(player);
 
             // Solo mode skips the human Lobby step entirely (no Ready, no
-            // character pick) - StartHost() already loaded Lobby_Scene as
-            // Mirror's onlineScene by the time this runs, so this briefly
-            // (one frame) touches the Lobby pipeline before moving straight
-            // on to the chosen level's arena, reusing the exact same
-            // Lobby->Game spawn branch below as multiplayer.
+            // character pick, no Lobby_Scene load at all - see
+            // StartSoloLevel) - straight from whatever scene Solo Mode was
+            // started from to the chosen level's arena, reusing the exact
+            // same Game spawn branch below (OnServerSceneChanged) as
+            // multiplayer.
             if (SoloModeActive && CurrentSoloLevel != null)
             {
                 player.CharacterID = CurrentSoloLevel.Character != null ? CurrentSoloLevel.Character.ID : -1;
@@ -157,9 +205,20 @@ public class Network_Manager : NetworkManager
                 // to THAT MapConfig instead of the chosen level's.
                 if (GameSettings.Instance != null) GameSettings.Instance.MapName = CurrentSoloLevel.Map.MapId;
                 ChangeScene(CurrentSoloLevel.Map.MapId);
+                // Restore onlineScene now - see StartSoloLevel's comment for
+                // why this can't just happen synchronously right after
+                // StartHost() there. By the time this solo branch runs,
+                // Mirror's host-mode local client has already connected and
+                // authenticated (that's what triggered OnServerAddPlayer in
+                // the first place), so the race window that matters has
+                // already safely passed.
+                onlineScene = multiplayerOnlineScene;
             }
         }
     }
+    // Stashed by StartSoloLevel, restored by OnServerAddPlayer's solo branch
+    // once it's safe to (see both comments).
+    string multiplayerOnlineScene;
     // Called by LevelSelectPanel once a level (and its optional intro
     // dialogue) is confirmed - no Steam lobby involved, just a direct local
     // host start.
@@ -167,7 +226,48 @@ public class Network_Manager : NetworkManager
     {
         SoloModeActive = true;
         CurrentSoloLevel = level;
+        // Mirror's StartHost() auto-loads onlineScene (Lobby_Scene) before
+        // anything else - fine for multiplayer (that's the whole point of
+        // the Lobby), but Solo has no use for it at all.
+        //
+        // Restoring onlineScene synchronously right after this StartHost()
+        // call (as an earlier version of this method did) is a race: the
+        // host's own local client only actually connects/authenticates (and
+        // reads onlineScene, to decide whether to wait for a scene-change
+        // message before calling NetworkClient.AddPlayer() - see Mirror's
+        // NetworkManager.OnClientAuthenticated) on a LATER tick, not
+        // synchronously inside this call. Restoring here raced that and lost
+        // every time: onlineScene was already back to "Lobby_Scene" by the
+        // time Mirror read it, so it waited forever for a SceneMessage that
+        // StartSoloLevel never sends, and NetworkClient.AddPlayer() (hence
+        // OnServerAddPlayer, hence the actual scene change below) never
+        // fired at all - no exception, just a permanently black screen.
+        // Restoring it instead from inside OnServerAddPlayer's solo branch
+        // (once that's already running, proving the race window has passed)
+        // avoids this.
+        multiplayerOnlineScene = onlineScene;
+        onlineScene = "";
         StartHost();
+    }
+    // Called by LeaveGamePanel when Solo Mode's own host leaves mid-match via
+    // the ESC menu - same effective exit EndMatchAfterDelay's own solo branch
+    // uses (back to level select, host torn down), but setting matchEnding
+    // first instead of going through EndMatch() itself: StopHost() disconnects
+    // the local connection, which runs OnServerDisconnect -> CheckGameOver()
+    // on the way out, and with only one player, removing it from Player_List
+    // right before that check makes it read as "0 alive" and call EndMatch()
+    // - flashing GameSettings.matchFinished's FINISH banner for a match the
+    // player quit out of, not actually finished. The matchEnding guard
+    // EndMatch() itself already checks stops that.
+    public void LeaveSoloMatch()
+    {
+        if (!SoloModeActive) return;
+        matchEnding = true;
+        SoloModeActive = false;
+        CurrentSoloLevel = null;
+        ModeSelectPanel.ReturnToGameUI = true;
+        ModeSelectPanel.ReturnToLevelSelect = true;
+        StopHost();
     }
     // Prefer a color nobody currently in the room is using, so a fresh
     // joiner doesn't land on the same color as an existing player by luck
@@ -306,6 +406,7 @@ public class Network_Manager : NetworkManager
         if (newSceneName.StartsWith("Game") )
         {
             matchEnding = false;
+            TutorialBlockDestroyed = false;
             // Spawn points are no longer scoped by team/color (a color isn't
             // a strict side of the map anymore) - everyone draws from the
             // same random pool, tracked here so nobody doubles up.
@@ -359,6 +460,14 @@ public class Network_Manager : NetworkManager
                 {
                     if (modeConfig.overrideHealth) gameplayInsance.maxHealth = modeConfig.maxHealth;
                     gameplayInsance.lives = modeConfig.lives;
+                }
+                // A solo level can give its character more lives than the
+                // mode's own default - e.g. the tutorial, so blowing yourself
+                // up on your own bomb respawns you with a "try again" instead
+                // of ending the level (LevelEventTrigger.PlayerRespawning).
+                if (SoloModeActive && CurrentSoloLevel != null && CurrentSoloLevel.LivesOverride > 0)
+                {
+                    gameplayInsance.lives = CurrentSoloLevel.LivesOverride;
                 }
                 // Now actually spawned/server-authoritative, so isServer reads
                 // correctly - sets currentHealth = maxHealth instead of
@@ -610,6 +719,10 @@ public class Network_Manager : NetworkManager
                 return SoloCharacter != null && SoloCharacter.SkillComponent != null && SoloCharacter.SkillComponent.TutorialUsedSkill;
             case LevelEventTrigger.PickedUpItem:
                 return SoloCharacter != null && SoloCharacter.TutorialPickedUpItem;
+            case LevelEventTrigger.BlockDestroyed:
+                return TutorialBlockDestroyed;
+            case LevelEventTrigger.PlayerRespawning:
+                return SoloCharacter != null && SoloCharacter.IsWaitingToRespawn;
             default:
                 return false;
         }
@@ -639,7 +752,20 @@ public class Network_Manager : NetworkManager
             case LevelEventAction.ShowPrompt:
                 // Fire-and-forget - doesn't lock input or wait for the
                 // player to actually do it, unlike PlayDialogue above.
-                TutorialPromptUI.Instance?.Show(ev.ControlName, ev.PromptTextKey, ev.PromptDuration);
+                //
+                // Resolved from the player's CURRENT binding right here,
+                // rather than a hardcoded key name baked into LevelEvent's
+                // data - see LevelEvent.ControlKey's own comment for why.
+                string liveControlName = null;
+                if (ev.ShowControlIcon)
+                {
+                    (InputAction action, int bindingIndex) = KeyBindingManager.Resolve(ev.ControlKey);
+                    if (action != null && bindingIndex >= 0) liveControlName = KeyBindingManager.GetControlName(action, bindingIndex);
+                }
+                TutorialPromptUI.Instance?.Show(liveControlName, ev.PromptTextKey, ev.PromptDuration);
+                break;
+            case LevelEventAction.ShowBombRangeWarning:
+                StartCoroutine(ShowBombRangeWarningRoutine());
                 break;
             case LevelEventAction.CompleteLevel:
                 if (ev.Dialogue != null && DialogueUI.Instance != null)
@@ -650,6 +776,48 @@ public class Network_Manager : NetworkManager
                 }
                 EndMatch();
                 break;
+        }
+    }
+    // Highlights whatever cells the most recently-placed bomb will hit -
+    // same GetBlastCells()/marker-instantiate approach as RuiSkill's Hawk
+    // Eye (see RuiSkill.RefreshHighlights), reused here instead of
+    // duplicating the blast-range math. Refreshes on a short timer in case
+    // the bomb moves (pushed, SSRB chase), and stops the instant the bomb's
+    // gone - whether because it exploded or (in multiplayer) someone else's
+    // explosion chain-reacted it early - rather than needing to know its
+    // exact fuse time up front.
+    IEnumerator ShowBombRangeWarningRoutine()
+    {
+        if (bombRangeHighlightPrefab == null) yield break;
+
+        List<GameObject> activeHighlights = new List<GameObject>();
+        BombBase bomb = FindObjectOfType<BombBase>();
+        while (bomb != null)
+        {
+            foreach (GameObject highlight in activeHighlights)
+            {
+                if (highlight != null) Destroy(highlight);
+            }
+            activeHighlights.Clear();
+
+            // Same "owner's own y" reasoning as RuiSkill.RefreshHighlights -
+            // GridToWorld always returns y=0, which doesn't reflect the
+            // floor's real height.
+            float y = SoloCharacter != null ? SoloCharacter.transform.position.y + 0.02f : 0.02f;
+            foreach (Vector2Int cell in bomb.GetBlastCells())
+            {
+                Vector3 worldXZ = GridManager.Instance.GridToWorld(cell);
+                GameObject highlight = Instantiate(bombRangeHighlightPrefab, new Vector3(worldXZ.x, y, worldXZ.z), Quaternion.identity);
+                activeHighlights.Add(highlight);
+            }
+
+            yield return new WaitForSeconds(0.15f);
+            bomb = FindObjectOfType<BombBase>();
+        }
+
+        foreach (GameObject highlight in activeHighlights)
+        {
+            if (highlight != null) Destroy(highlight);
         }
     }
     // Started once the load-wait above clears (see

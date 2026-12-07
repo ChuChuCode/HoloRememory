@@ -36,6 +36,12 @@ public class LevelConfig : ScriptableObject
     public LevelWinCondition WinCondition = LevelWinCondition.ClearAllMinions;
     // Optional - null skips straight to gameplay, no dialogue screen.
     public DialogueScript IntroDialogue;
+    // 0 = use whatever GameSettings.Mode's GameModeConfig says (normally 1,
+    // i.e. one hit and the match ends). Set above 1 for a level that wants
+    // getting hit to respawn the player and keep going instead of ending the
+    // match outright - e.g. a tutorial step the player might blow themselves
+    // up on (see LevelEventTrigger.PlayerRespawning).
+    public int LivesOverride;
     // Scripted beats that can fire partway through the match (dialogue,
     // extra minion waves) - see Network_Manager.MonitorLevelEvents. Empty is
     // fine; IntroDialogue above is unaffected either way.

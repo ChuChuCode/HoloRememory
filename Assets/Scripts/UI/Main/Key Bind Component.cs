@@ -43,7 +43,7 @@ public class KeyBindComponent : MonoBehaviour
     // rebound to).
     public void RefreshDisplay()
     {
-        (var action, int bindingIndex) = KeyBindingManager.Instance.Resolve(boundKey);
+        (var action, int bindingIndex) = KeyBindingManager.Resolve(boundKey);
         if (action == null || bindingIndex < 0) return;
 
         string control = KeyBindingManager.GetControlName(action, bindingIndex);

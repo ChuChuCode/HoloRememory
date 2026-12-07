@@ -1,4 +1,5 @@
 using System;
+using HR.Global;
 
 namespace HR.Story{
 public enum LevelEventTrigger
@@ -19,6 +20,16 @@ public enum LevelEventTrigger
     PlacedBomb,
     UsedSkill,
     PickedUpItem,
+    // Fires once the solo level's specially-marked destructible block (a
+    // text map's 'Y' cell, see MapLoader/DestructibleBlock.guaranteedDrop)
+    // is destroyed - Network_Manager.TutorialBlockDestroyed.
+    BlockDestroyed,
+    // Fires once the solo character is hit hard enough to burn a life but
+    // has more left (CharacterBase.IsWaitingToRespawn) - lets a tutorial
+    // react to "the player just got blown up and is about to respawn"
+    // without ending the match, as long as the level's own LivesOverride
+    // (LevelConfig) gives the character more than 1 life to begin with.
+    PlayerRespawning,
     // TODO: add more trigger types (score, position, etc.) as needed.
 }
 
@@ -44,6 +55,12 @@ public enum LevelEventAction
     // played BEFORE ending the match, instead of needing a second event on
     // the same trigger and relying on list-order to sequence them.
     CompleteLevel,
+    // Highlights whatever cells the most recently-placed bomb will hit (same
+    // GetBlastCells()/highlight-marker approach as Rui's Hawk Eye skill,
+    // Network_Manager.ShowBombRangeWarning) for as long as that bomb exists,
+    // clearing itself the instant it explodes - a visual "get out of here"
+    // warning, no extra fields needed.
+    ShowBombRangeWarning,
     // TODO: add more action types as needed.
 }
 
@@ -60,10 +77,16 @@ public class LevelEvent
     public LevelEventAction Action;
     public DialogueScript Dialogue;
     public int SpawnCount = 1;
-    // Used when Action == ShowPrompt. ControlName matches KeyIconSet's own
-    // lookup key (e.g. "upArrow", "w", "space") - same raw control-name
-    // format KeyBindingManager.GetControlName produces, not a display string.
-    public string ControlName;
+    // Used when Action == ShowPrompt and the prompt should show a key icon
+    // (leave ShowControlIcon unchecked for a text-only prompt, e.g. "pick up
+    // the item" - nothing specific to press that instant). ControlKey is a
+    // logical action (MoveUp, Bomb, ...), resolved to whatever the player's
+    // CURRENT binding actually is via KeyBindingManager at the moment the
+    // prompt fires (Network_Manager.FireLevelEvent) - not a hardcoded key
+    // name, so a rebind (KeyBindPanel) is reflected immediately instead of
+    // the tutorial showing a stale/wrong key.
+    public bool ShowControlIcon;
+    public BindableKey ControlKey;
     public string PromptTextKey;
     public float PromptDuration = 2.5f;
 }

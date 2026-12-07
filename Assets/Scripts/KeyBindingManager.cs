@@ -34,7 +34,14 @@ public class KeyBindingManager : MonoBehaviour
     // to - resolved by composite/part name or control scheme group rather
     // than a hardcoded index, since those shift if the .inputactions asset
     // ever gets more bindings added.
-    public (InputAction action, int bindingIndex) Resolve(BindableKey key)
+    //
+    // Static (reads InputComponent.instance.playerInput directly, no
+    // instance state of its own) so callers that only need this - like
+    // Network_Manager resolving a LevelEvent's tutorial prompt icon mid-match -
+    // don't depend on KeyBindingManager.Instance still being alive. It's a
+    // Main_Scene settings-panel component, not DontDestroyOnLoad, so it's
+    // already gone by the time Solo Mode has left Main_Scene for the arena.
+    public static (InputAction action, int bindingIndex) Resolve(BindableKey key)
     {
         var player = InputComponent.instance.playerInput.Player;
         switch (key)
@@ -151,7 +158,7 @@ public class KeyBindingManager : MonoBehaviour
         foreach (BindableKey other in System.Enum.GetValues(typeof(BindableKey)))
         {
             if (other == justChanged) continue;
-            (InputAction action, int bindingIndex) = Instance.Resolve(other);
+            (InputAction action, int bindingIndex) = Resolve(other);
             if (action == null || bindingIndex < 0) continue;
             if (action.bindings[bindingIndex].effectivePath == newPath) return true;
         }

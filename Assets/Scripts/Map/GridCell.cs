@@ -15,7 +15,12 @@ public enum CellType
     // standing in it (see BushBlock) and burns away when an explosion
     // passes through, without blocking the blast - see
     // BombBase.SideExoplosion.
-    Bush
+    Bush,
+    // A crate-like block a character can slide into an adjacent free cell by
+    // walking into it and holding the direction - see PushableBlock. Blocks
+    // movement/bomb placement AND blast (BombBase.SideExoplosion) the same
+    // way a Wall does - it isn't destroyed by an explosion, just stops it.
+    Pushable
 }
 
 [DisallowMultipleComponent]

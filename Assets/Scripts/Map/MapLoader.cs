@@ -128,6 +128,23 @@ public class MapLoader : MonoBehaviour
                 SpawnNetworked(palette.DestructiblePrefab, BlockPosition(palette.DestructiblePrefab, floorPos));
                 break;
 
+            case 'Y':
+                // Same as 'X', but guarantees an item drop when broken - for
+                // a level (the tutorial) that gates progress on
+                // LevelEventTrigger.PickedUpItem, so it can't get stuck on
+                // DestructibleBlock's normal ~30% random drop chance. Only
+                // this one cell behaves differently; every 'X' on the same
+                // map keeps the normal odds.
+                GameObject guaranteedBlock = SpawnNetworked(palette.DestructiblePrefab, BlockPosition(palette.DestructiblePrefab, floorPos));
+                if (guaranteedBlock != null) guaranteedBlock.GetComponent<DestructibleBlock>().guaranteedDrop = true;
+                break;
+
+            case 'P':
+                // Pushable crate - also a NetworkBehaviour (PushableBlock),
+                // same server-only spawn path as Destructible/Bush above.
+                SpawnNetworked(palette.PushablePrefab, BlockPosition(palette.PushablePrefab, floorPos));
+                break;
+
             default:
                 if (symbol >= '1' && symbol <= '8')
                 {
@@ -152,11 +169,12 @@ public class MapLoader : MonoBehaviour
     // Server-only Instantiate + NetworkServer.Spawn, for any prefab that's a
     // NetworkIdentity (Destructible, Bush) - clients get their copy through
     // Mirror's own replication instead of calling this themselves.
-    void SpawnNetworked(GameObject prefab, Vector3 pos)
+    GameObject SpawnNetworked(GameObject prefab, Vector3 pos)
     {
-        if (!NetworkServer.active) return;
+        if (!NetworkServer.active) return null;
         GameObject instance = Instantiate(prefab, pos, Quaternion.identity);
         NetworkServer.Spawn(instance);
+        return instance;
     }
 
     // Local-only, like Floor/Wall - Spawn/MinionSpawn markers have no prefab

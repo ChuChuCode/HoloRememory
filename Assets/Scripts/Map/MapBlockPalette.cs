@@ -15,6 +15,7 @@ public class MapBlockPalette : ScriptableObject
     public GameObject WallPrefab;          // '#'
     public GameObject DestructiblePrefab;  // 'X' - must have a NetworkIdentity, see MapLoader
     public GameObject BushPrefab;          // '~'
+    public GameObject PushablePrefab;      // 'P' - must have a NetworkIdentity, see MapLoader
 
     [Header("Markers (may be left null - MapLoader adds a bare GridCell instead)")]
     public GameObject SpawnMarkerPrefab;       // '1'-'8'

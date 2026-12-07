@@ -1,5 +1,6 @@
 using Mirror;
 using UnityEngine;
+using HR.Network;
 
 namespace HR.Map{
 [RequireComponent(typeof(GridCell))]
@@ -16,6 +17,14 @@ public class DestructibleBlock : NetworkBehaviour
     [Tooltip("Rolled separately from (and before) the normal item drop above - a mount absorbs a whole hit, so it needs to be much rarer than a regular power-up.")]
     [Range(0f, 1f)] [SerializeField] float mountDropChance = 0.05f;
 
+    // Not [SerializeField] - set by MapLoader right after spawning a text
+    // map's 'Y' cell (see MapLoader.BuildSymbol), not something to hand-tune
+    // per-prefab. Skips the normal dropChance roll below so a level that
+    // gates progress on LevelEventTrigger.PickedUpItem (the tutorial) can't
+    // get stuck on bad luck - every other destructible on the map keeps the
+    // normal random chance untouched.
+    public bool guaranteedDrop = false;
+
     // SP no longer comes from destroying blocks - it passively regenerates
     // over time instead (see CharacterSkillBase.RegenRoutine), so this no
     // longer needs to know who broke it.
@@ -30,9 +39,17 @@ public class DestructibleBlock : NetworkBehaviour
         {
             DropItem(debuffPrefabs[Random.Range(0, debuffPrefabs.Length)]);
         }
-        else if (itemPrefabs != null && itemPrefabs.Length > 0 && Random.value < dropChance)
+        else if (itemPrefabs != null && itemPrefabs.Length > 0 && (guaranteedDrop || Random.value < dropChance))
         {
             DropItem(itemPrefabs[Random.Range(0, itemPrefabs.Length)]);
+        }
+
+        // guaranteedDrop also marks this as THE tutorial's own block - tell
+        // Network_Manager so LevelEventTrigger.BlockDestroyed can fire.
+        if (guaranteedDrop)
+        {
+            Network_Manager manager = NetworkManager.singleton as Network_Manager;
+            if (manager != null) manager.TutorialBlockDestroyed = true;
         }
 
         // Don't rely solely on NetworkServer.Destroy's scene-object handling

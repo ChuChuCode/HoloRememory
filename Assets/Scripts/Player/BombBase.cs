@@ -234,7 +234,9 @@ public class BombBase : NetworkBehaviour
         gridCell.UpdateCoord(landing);
         GridManager.Instance.Register(landing, gridCell);
 
-        if (!hasExploded) Invoke(nameof(SpawnExplosion), fuseRemaining);
+        // A fizzled bomb stays fizzled through a throw - don't re-arm a fuse
+        // that was deliberately put out.
+        if (!hasExploded && !isFizzled) Invoke(nameof(SpawnExplosion), fuseRemaining);
     }
     IEnumerator ArcHop(Vector3 destination, float duration, float arcHeight)
     {
@@ -274,6 +276,26 @@ public class BombBase : NetworkBehaviour
     }
 
     bool hasExploded = false;
+
+    // A fizzled bomb's own fuse was put out (future skill's job, not this
+    // class's) - it never self-detonates from Start()'s Invoke, but it's
+    // still physically a bomb sitting there: SideExoplosion's CellType.Bomb
+    // case calls SpawnExplosion() directly on whatever it hits, bypassing
+    // the Invoke/timer entirely, so a fizzled bomb still goes off if caught
+    // in another explosion's blast.
+    bool isFizzled;
+    public bool IsFizzled => isFizzled;
+
+    // Cancels this bomb's own fuse. Safe to call more than once, or after it
+    // already exploded (no-ops either way) - a future skill doesn't need to
+    // track whether this particular bomb is still fizzle-able itself.
+    [Server]
+    public void Fizzle()
+    {
+        if (hasExploded || isFizzled) return;
+        isFizzled = true;
+        CancelInvoke(nameof(SpawnExplosion));
+    }
 
     [ServerCallback]
     public virtual void SpawnExplosion()
@@ -341,7 +363,7 @@ public class BombBase : NetworkBehaviour
             Vector2Int coord = origin + direction * i;
             if (GridManager.Instance.TryGetCell(coord, out GridCell cell))
             {
-                if (cell.type == CellType.Wall) break;
+                if (cell.type == CellType.Wall || cell.type == CellType.Pushable) break;
                 cells.Add(coord);
                 if (cell.type == CellType.Destructible || cell.type == CellType.Bomb) break;
             }
@@ -352,8 +374,9 @@ public class BombBase : NetworkBehaviour
         }
         return cells;
     }
-    // Walk the grid step by step in one direction, stopping at walls and
-    // breaking (then stopping past) the first destructible block found.
+    // Walk the grid step by step in one direction, stopping at walls (and
+    // Pushable crates, which block a blast the same way) and breaking (then
+    // stopping past) the first destructible block found.
     private void SideExoplosion(Vector2Int origin, Vector2Int direction)
     {
         for (int i = 1; i <= BombPower; i++)
@@ -362,7 +385,7 @@ public class BombBase : NetworkBehaviour
 
             if (GridManager.Instance.TryGetCell(coord, out GridCell cell))
             {
-                if (cell.type == CellType.Wall) return;
+                if (cell.type == CellType.Wall || cell.type == CellType.Pushable) return;
 
                 if (cell.type == CellType.Destructible)
                 {

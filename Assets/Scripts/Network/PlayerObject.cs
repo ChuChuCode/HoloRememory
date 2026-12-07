@@ -47,8 +47,14 @@ public class PlayerObject : NetworkBehaviour
     public override void OnStartClient()
     {
         Manager.PlayersInfoList.Add(this);
-        LobbyController.Instance.UpdateLobbyName();
-        LobbyController.Instance.UpdatePlayerList();
+        // Solo Mode never loads Lobby_Scene (see Network_Manager.StartSoloLevel) -
+        // LobbyController.Instance is null there, same guard CharacterSelect/
+        // PlayerReadyUpdate/OnStopClient below already use.
+        if (SceneManager.GetActiveScene().name == "Lobby_Scene")
+        {
+            LobbyController.Instance.UpdateLobbyName();
+            LobbyController.Instance.UpdatePlayerList();
+        }
     }
     public override void OnStartAuthority()
     {
@@ -61,13 +67,17 @@ public class PlayerObject : NetworkBehaviour
             : LocalizationSettings.StringDatabase.GetLocalizedString("UI", "generic_player_name");
         CmdSetPlayerName(playerName);
         gameObject.name = "LocalGamePlayer";
-        // Set LocalPlayer
-        LobbyController.Instance.LocalPlayerController = this;
-        // Set Network_Manager
+        // Set Network_Manager - needed outside the Lobby too (Chat_Controller,
+        // CharacterBase.CmdSetMatchLoaded), so this stays unconditional.
         manager.LocalPlayerObject = this;
-        // Set Start/Ready button
-        LobbyController.Instance.RefreshMainButton();
-        LobbyController.Instance.UpdateLobbyName();
+        // Lobby-only UI - Solo Mode never loads Lobby_Scene (see
+        // Network_Manager.StartSoloLevel), so LobbyController.Instance is null there.
+        if (SceneManager.GetActiveScene().name == "Lobby_Scene")
+        {
+            LobbyController.Instance.LocalPlayerController = this;
+            LobbyController.Instance.RefreshMainButton();
+            LobbyController.Instance.UpdateLobbyName();
+        }
     }
     public override void OnStopClient()
     {
@@ -112,7 +122,10 @@ public class PlayerObject : NetworkBehaviour
     }
     public void PlayerNameUpdate(string OldValue,string NewValue)
     {
-        LobbyController.Instance.UpdatePlayerList();
+        if (SceneManager.GetActiveScene().name == "Lobby_Scene")
+        {
+            LobbyController.Instance.UpdatePlayerList();
+        }
     }
     // Called by CharacterBase.OnStartAuthority() - ReplacePlayerForConnection
     // (..., KeepAuthority) leaves client authority on THIS object throughout
@@ -156,7 +169,10 @@ public class PlayerObject : NetworkBehaviour
     }
     void PlayerTeamUpdate(int OldValue,int NewValue)
     {
-        LobbyController.Instance.UpdatePlayerList();
+        if (SceneManager.GetActiveScene().name == "Lobby_Scene")
+        {
+            LobbyController.Instance.UpdatePlayerList();
+        }
     }
     /// Set Character ID
     public void CanSetCharacter(int CharacterID)

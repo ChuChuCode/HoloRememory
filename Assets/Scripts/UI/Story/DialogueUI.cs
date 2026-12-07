@@ -4,7 +4,9 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using UnityEngine.Localization.Settings;
+using UnityEngine.InputSystem;
 using HR.Story;
+using HR.Global;
 
 namespace HR.UI{
 // Local-only playback for a DialogueScript - never networked. Lives in the
@@ -21,6 +23,10 @@ public class DialogueUI : MonoBehaviour
     [SerializeField] Image portraitImage;
     [SerializeField] TMP_Text speakerNameText;
     [SerializeField] TMP_Text bodyText;
+    // Shown next to bodyText when a line sets ShowControlIcon - same
+    // KeyIconSet (Resources.Load("KeyIconSet")) TutorialPromptUI already
+    // uses. Null/none is fine for every line that doesn't need one.
+    [SerializeField] Image controlIconImage;
     // Other in-match HUD elements (top bar roster, local player panel, skill
     // energy, minimap, etc.) that would otherwise clutter the screen behind
     // the dialogue box while it's up - hidden for the duration of Play(),
@@ -29,6 +35,9 @@ public class DialogueUI : MonoBehaviour
     [SerializeField] List<GameObject> hideWhilePlaying = new List<GameObject>();
 
     const string StoryTableName = "Story";
+
+    static KeyIconSet iconSet;
+    static KeyIconSet IconSet => iconSet != null ? iconSet : (iconSet = Resources.Load<KeyIconSet>("KeyIconSet"));
 
     DialogueScript current;
     int lineIndex;
@@ -123,6 +132,21 @@ public class DialogueUI : MonoBehaviour
             bodyText.text = string.IsNullOrEmpty(line.TextKey)
                 ? ""
                 : LocalizationSettings.StringDatabase.GetLocalizedString(StoryTableName, line.TextKey);
+        }
+        if (controlIconImage != null)
+        {
+            Sprite icon = null;
+            if (line.ShowControlIcon)
+            {
+                (InputAction action, int bindingIndex) = KeyBindingManager.Resolve(line.ControlKey);
+                if (action != null && bindingIndex >= 0)
+                {
+                    string control = KeyBindingManager.GetControlName(action, bindingIndex);
+                    icon = IconSet != null ? IconSet.GetIcon(control) : null;
+                }
+            }
+            controlIconImage.sprite = icon;
+            controlIconImage.gameObject.SetActive(icon != null);
         }
     }
 }

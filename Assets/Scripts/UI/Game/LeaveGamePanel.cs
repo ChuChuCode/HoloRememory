@@ -50,6 +50,22 @@ public class LeaveGamePanel : MonoBehaviour
     {
         if (NetworkServer.active)
         {
+            if (Manager.SoloModeActive)
+            {
+                // Solo has no Lobby to go back to (see
+                // Network_Manager.StartSoloLevel) - same exit path
+                // EndMatchAfterDelay's own solo branch already uses: back to
+                // the level select screen, host torn down entirely, not a
+                // ChangeScene("Lobby_Scene") that would try to load a scene
+                // Solo never set up (GameSettings/PlayerObject's Lobby UI
+                // hookups) and to re-enter.
+                Manager.SoloModeActive = false;
+                Manager.CurrentSoloLevel = null;
+                ModeSelectPanel.ReturnToGameUI = true;
+                ModeSelectPanel.ReturnToLevelSelect = true;
+                Manager.StopHost();
+                return;
+            }
             // Host leaving mid-match ends the match for the whole room and
             // brings everyone back to the Lobby together (same as a normal
             // match end) instead of tearing down the session - the server

@@ -1,5 +1,6 @@
 using System;
 using HR.Network.Select;
+using HR.Global;
 
 namespace HR.Story{
 // One beat of a DialogueScript. Deliberately per-line (not fixed on the
@@ -24,5 +25,12 @@ public class DialogueLine
     // (e.g. narration).
     public string SpeakerNameKey;
     public string TextKey;
+    // Optional key icon shown alongside this line (e.g. the tutorial's
+    // intro line telling the player to move) - same ShowControlIcon/
+    // ControlKey pattern as LevelEvent's ShowPrompt, resolved to the
+    // player's CURRENT binding at playback time (DialogueUI.ShowLine), not a
+    // hardcoded key name.
+    public bool ShowControlIcon;
+    public BindableKey ControlKey;
 }
 }
