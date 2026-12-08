@@ -58,7 +58,15 @@ public class PushableBlock : NetworkBehaviour
     {
         Vector2Int origin = gridCell.Coord;
         Vector3 start = transform.position;
-        Vector3 end = GridManager.Instance.GridToWorld(destination);
+        // GridToWorld always returns y=0 (floor level) - this block's own
+        // pivot sits above that (MapLoader.BlockPosition offsets it by half
+        // its rendered height so it rests on the floor instead of
+        // clipping into it), so only X/Z should come from the grid; reusing
+        // start.y keeps the slide level instead of visibly dropping to the
+        // floor partway through (same pattern as GridManager's own
+        // GetRandomSpawnPosition/GetRandomUnusedSpawnPosition).
+        Vector3 snapped = GridManager.Instance.GridToWorld(destination);
+        Vector3 end = new Vector3(snapped.x, start.y, snapped.z);
 
         float elapsed = 0f;
         while (elapsed < pushMoveDuration)
@@ -68,6 +76,19 @@ public class PushableBlock : NetworkBehaviour
             yield return null;
         }
         transform.position = end;
+
+        // A dropped Item has no GridCell (never registered with GridManager,
+        // so TryPush's occupancy check can't see it) and sits low enough
+        // (DestructibleBlock.DropItem) to end up fully enclosed once the
+        // crate lands on its cell - crush it on arrival instead of leaving
+        // it alive-but-hidden inside the crate's mesh. Half-extents stay
+        // just under half a cell so this can't also reach into a neighbour
+        // cell's item.
+        foreach (Collider hit in Physics.OverlapBox(end, new Vector3(0.45f, 0.5f, 0.45f)))
+        {
+            Item item = hit.GetComponentInParent<Item>();
+            if (item != null) NetworkServer.Destroy(item.gameObject);
+        }
 
         // Logical occupancy only switches now that the slide has visually
         // finished - unlike BombBase.MoveToCell (which registers the
