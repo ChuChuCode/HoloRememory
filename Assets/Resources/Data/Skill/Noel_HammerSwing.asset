@@ -10,9 +10,9 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 21d418f3f158e41c88657ed47bbcdedb, type: 3}
-  m_Name: Noel_MuscleThrow
+  m_Name: Noel_HammerSwing
   m_EditorClassIdentifier:
-  SkillName: Muscle Throw
+  SkillName: Hammer Swing
   SkillIcon: {fileID: 0}
   Description:
   MaxEnergy: 10
@@ -20,6 +20,5 @@ MonoBehaviour:
   RegenAmount: 1
   RegenInterval: 3
   WindUpTime: 0
-  ThrowDistance: 2
-  ThrowDuration: 0.35
-  ArcHeight: 1.2
+  Range: 3
+  SlowDuration: 1

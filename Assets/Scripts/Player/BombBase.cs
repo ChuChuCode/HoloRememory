@@ -329,6 +329,28 @@ public class BombBase : NetworkBehaviour
         }
     }
 
+    // Noel's hammer swing: detonates this bomb (including an SSRB, which is
+    // just a BombBase subclass) confined to its own cell only - no 4-way
+    // SideExoplosion walk, no chain reaction into neighboring bombs. Mirrors
+    // SpawnExplosion()'s own bookkeeping (bush-underneath, destroy, bomb
+    // refund) minus the cross-shaped blast.
+    [Server]
+    public void DetonateSelfOnly()
+    {
+        if (hasExploded) return;
+        hasExploded = true;
+
+        Vector2Int origin = gridCell.Coord;
+        SpawnExplosionSegment(origin);
+        if (bushUnderneath != null) bushUnderneath.Break();
+
+        NetworkServer.Destroy(gameObject);
+        if (Owned != null && countsTowardBombLimit)
+        {
+            Owned.RefundBomb();
+        }
+    }
+
     [ServerCallback]
     public virtual void SpawnExplosion()
     {
@@ -450,7 +472,7 @@ public class BombBase : NetworkBehaviour
             SpawnExplosionSegment(coord);
         }
     }
-    private void SpawnExplosionSegment(Vector2Int coord)
+    protected void SpawnExplosionSegment(Vector2Int coord)
     {
         GameObject explosion = Instantiate(ExplosionPrefab, GridManager.Instance.GridToWorld(coord), Quaternion.identity);
         NetworkServer.Spawn(explosion);

@@ -171,11 +171,40 @@ public abstract class CharacterBase: Health
     {
         isSlowedByLava = slowed;
     }
+    // Noel's hammer swing: unlike the lava case above (continuous contact,
+    // cleared the instant contact ends), this is a one-shot timed debuff -
+    // same "set true, wait, set false" shape as forcedAutoBomb/
+    // controlsReversed below, just feeding EffectiveMoveSpeed instead.
+    [SyncVar] bool isSlowedByHammer;
+    [SerializeField] float hammerSlowMultiplier = 0.5f;
+    Coroutine hammerSlowRoutine;
     // What FixedUpdate actually drives movement with - moveSpeed alone
     // doesn't reflect a mount's speed bonus/penalty or standing in lava, so
     // anything displaying "current speed" (LocalPlayerHUD) should read
     // this, not moveSpeed.
-    public float EffectiveMoveSpeed => Mathf.Max(0f, (moveSpeed + mountSpeedModifier) * (isSlowedByLava ? lavaSlowMultiplier : 1f));
+    public float EffectiveMoveSpeed => Mathf.Max(0f, (moveSpeed + mountSpeedModifier) * (isSlowedByLava ? lavaSlowMultiplier : 1f) * (isSlowedByHammer ? hammerSlowMultiplier : 1f));
+    // A hammer hit's only entry point - server-side. A mounted target just
+    // loses the mount (same stagger-hop a bomb hit already causes via
+    // HealthDamage/Dismount) and isn't also slowed; an unmounted one is
+    // slowed for `slowDuration` instead.
+    [Server]
+    public void ApplyHammerHit(float slowDuration)
+    {
+        if (currentMount != null)
+        {
+            Dismount();
+            return;
+        }
+        if (hammerSlowRoutine != null) StopCoroutine(hammerSlowRoutine);
+        hammerSlowRoutine = StartCoroutine(HammerSlowRoutine(slowDuration));
+    }
+    IEnumerator HammerSlowRoutine(float duration)
+    {
+        isSlowedByHammer = true;
+        yield return new WaitForSeconds(duration);
+        isSlowedByHammer = false;
+        hammerSlowRoutine = null;
+    }
     bool isBombImmune;
     GameObject mountVisualInstance;
     // Client-local mirror of "is currently mounted" - the elevated ride
@@ -357,6 +386,15 @@ public abstract class CharacterBase: Health
     }
     void StartHoldingBomb()
     {
+        // A skill mid-aim (Noel's hammer swing) reinterprets this exact
+        // button as "cancel" for one press instead of placing a bomb - the
+        // skill component owns leaving its own aim state/visuals cleanly.
+        if (skillComponent != null && skillComponent.IsAiming)
+        {
+            skillComponent.CancelAim();
+            return;
+        }
+
         isHoldingBomb = true;
         holdStartTime = Time.time;
         // Always honor an actual button press immediately, even if it's
@@ -491,6 +529,11 @@ public abstract class CharacterBase: Health
         }
 
         if (!isLocalPlayer) return;
+
+        // Defensive: a skill mid-aim (Noel's hammer swing) owns its own
+        // lock/highlight cleanup - dying while aiming shouldn't leave either
+        // behind.
+        skillComponent?.CancelAim();
 
         // Unlike the respawn-wait flash (OnWaitingToRespawnChanged, a few
         // seconds), permanent elimination can leave this player watching for

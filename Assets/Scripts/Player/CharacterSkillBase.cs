@@ -80,8 +80,13 @@ public abstract class CharacterSkillBase : NetworkBehaviour
     // same as before this rework), and just naturally stops growing once
     // AddSkillEnergy's own clamp hits MaxSkillEnergy - no need to gate
     // that here. Cooldown-type skills skip this entirely - no SP to regen.
+    // Virtual so a subclass that needs its own per-frame logic (Noel's
+    // aim-highlight refresh) can override this and call base.Update() -
+    // Unity only ever invokes the most-derived Update() declared on a
+    // component, so a plain (non-override) Update() in a subclass would
+    // silently hide this one entirely instead of running alongside it.
     [ServerCallback]
-    void Update()
+    protected virtual void Update()
     {
         if (data == null || IsCooldownType || data.RegenInterval <= 0f) return;
         if (owner != null && owner.isInputLocked) return;
@@ -127,13 +132,27 @@ public abstract class CharacterSkillBase : NetworkBehaviour
     public bool CanUse => IsSkillReady && CanUseExtra();
 
     // Called from CharacterBase's Skill input binding (owning client only).
-    public void TryActivate()
+    // Virtual so a skill with its own two-stage aim/confirm flow (e.g.
+    // Noel's hammer swing) can intercept the Skill button entirely instead
+    // of always going straight to CmdActivate.
+    public virtual void TryActivate()
     {
         if (!isOwned) return;
         CmdActivate();
     }
+
+    // Set true by a skill that enters a multi-step aim state instead of
+    // acting immediately (see NoelSkill) - read by CharacterBase so the
+    // Bomb button can be reinterpreted as "cancel aim" while this is true.
+    // False/no-op for every other skill, which never sets it.
+    public bool IsAiming { get; protected set; }
+    public virtual void CancelAim()
+    {
+        IsAiming = false;
+    }
+
     [Command]
-    void CmdActivate()
+    protected void CmdActivate()
     {
         if (!CanUse) return;
         // Match-start countdown / match-over lock (Network_Manager sets

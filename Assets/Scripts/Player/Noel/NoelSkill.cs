@@ -2,119 +2,169 @@ using System.Collections.Generic;
 using UnityEngine;
 using HR.Object.Skill;
 using HR.Map;
+using HR.Network;
 
 namespace HR.Object.Player{
-// Muscle Throw: only usable when there's a bomb sitting under Noel's own
-// feet (the cell she's standing on, not one in front of her - a freshly
-// placed bomb's collider stays a trigger while she's still on top of it,
-// see BombBase.OnTriggerEnter/Exit, so this works immediately after
-// placing one without having to step off first), and only if it's HER OWN
-// bomb (checked via BombBase.Owner). Tosses it in an arc ThrowDistance
-// cells forward in her facing direction; if that cell is blocked, it
-// visibly bounces another ThrowDistance cells further in the SAME
-// direction (see BombBase.ThrowBounce - every attempted cell gets its own
-// arc hop, not just the final one) until it lands somewhere clear.
-// Running off one edge of the map wraps it around to the opposite edge -
-// that specific hop snaps instantly instead of arcing (see
-// BombBase.ThrowBounce's `wrapped` list), since animating a normal-speed
-// arc across the entire map's width just reads as a glitchy teleport. If
-// no clear landing spot exists within MaxBounces attempts, the throw
-// doesn't happen at all (free no-op) instead of bouncing back to where it
-// started - same "no valid target = nothing happens, no SP spent" pattern
-// as every other skill here.
+// Hammer Swing: two-stage aim/confirm, not an instant activation like every
+// other P0 skill. First Skill press enters an aiming state (owner locked in
+// place via SetSkillLock, same bracket Jump/Push already use) and shows a
+// 3-cell range preview in the current FacingDir - the Bomb button is
+// reinterpreted as "cancel aim" for exactly one press while this is active
+// (see CharacterBase.StartHoldingBomb). A second Skill press commits: the
+// normal CmdActivate()/energy-spend pipeline only actually runs at that
+// point, so freely entering/backing out of aim costs nothing.
+//
+// Each of the Range cells in front is judged independently (no stop-at-
+// first-obstacle propagation like a bomb's blast) - Destructible blocks
+// break, a Bomb (including Botan's SSRB, which is just a BombBase subclass
+// sharing CellType.Bomb) detonates confined to its own single cell
+// (BombBase.DetonateSelfOnly, no 4-way blast/chain), Wall/Pushable just
+// block with no effect, and anything else (open floor/Spawn/MinionSpawn/
+// Bush) is checked for an enemy character standing there - a mounted one
+// has their mount destroyed (CharacterBase.ApplyHammerHit already reuses
+// the exact same dismount/stagger-hop a bomb hit causes), an unmounted one
+// is slowed instead. Items are never touched at all - they aren't part of
+// the grid-cell system this swing reads, so there's nothing here that
+// could react to one.
 public class NoelSkill : CharacterSkillBase
 {
-    NoelThrowData ThrowData => data as NoelThrowData;
-    int ThrowDistance => ThrowData != null ? ThrowData.ThrowDistance : 2;
-    // Same stat Watame's push scales its distance by - not a separate
-    // tunable, so a stronger Fire Power (from a BombPower item) naturally
-    // also means more bounces/reach here too.
-    int MaxBounces => owner.bombPower;
-    float ThrowDuration => ThrowData != null ? ThrowData.ThrowDuration : 0.35f;
-    float ArcHeight => ThrowData != null ? ThrowData.ArcHeight : 1.2f;
+    NoelHammerData HammerData => data as NoelHammerData;
+    int Range => HammerData != null ? HammerData.Range : 3;
+    float SlowDuration => HammerData != null ? HammerData.SlowDuration : 1f;
 
-    // Mirrors Activate()'s own checks below, without the side effect - see
-    // CharacterSkillBase.CanUseExtra.
-    protected override bool CanUseExtra()
+    // Local-only preview frames (same "plain Instantiate, never
+    // NetworkServer.Spawn" idiom as Rui's Hawk Eye) - only the aiming
+    // player ever sees these.
+    readonly List<Transform> highlightFrames = new();
+    Vector2Int? highlightedDir;
+
+    public override void TryActivate()
     {
-        if (!TryGetOwnBomb(out Vector2Int bombCoord, out BombBase bomb)) return false;
-        FindLandingPath(bombCoord, owner.FacingDir, out _, out bool found);
-        return found;
+        if (!isOwned) return;
+        if (IsAiming) { Confirm(); return; }
+        if (!CanUse) return;
+        EnterAim();
+    }
+
+    void EnterAim()
+    {
+        IsAiming = true;
+        owner.SetSkillLock(true);
+        RefreshHighlight();
+    }
+
+    // Called by CharacterBase when the Bomb button is pressed while aiming.
+    public override void CancelAim()
+    {
+        base.CancelAim();
+        owner.SetSkillLock(false);
+        ClearHighlight();
+    }
+
+    void Confirm()
+    {
+        // Unlocks here, client-side, rather than inside Activate() (which
+        // runs server-side via CmdActivate) - isSkillLocked is a plain,
+        // non-SyncVar field FixedUpdate only ever reads on the owning
+        // client's own copy, same reason Korone/Watame's locks are always
+        // flipped through a TargetRpc back to the owner rather than from
+        // inside their server-side Activate().
+        IsAiming = false;
+        owner.SetSkillLock(false);
+        ClearHighlight();
+        CmdActivate();
+    }
+
+    protected override void Update()
+    {
+        // Must call base.Update() - that's where SP passively regenerates
+        // (see CharacterSkillBase.Update's own comment on why this has to
+        // be an override, not a plain hiding Update()).
+        base.Update();
+
+        if (!isOwned || !IsAiming) return;
+        if (highlightedDir != owner.FacingDir) RefreshHighlight();
+    }
+
+    void RefreshHighlight()
+    {
+        ClearHighlight();
+        highlightedDir = owner.FacingDir;
+        Vector2Int origin = GridManager.Instance.WorldToGrid(owner.transform.position);
+        for (int i = 1; i <= Range; i++)
+        {
+            // GridToWorld always returns y=0 - sits visibly low/clipped into
+            // the floor at that raw height. +0.02 (the offset CharacterBase's
+            // own GridHighlight uses) turned out to still read as too low
+            // for a free-standing marker not attached to a character - use
+            // TutorialWaypointMarker's own floor-marker offset instead
+            // (+0.1, explicitly "above the floor, clear of it").
+            Vector3 pos = GridManager.Instance.GridToWorld(origin + owner.FacingDir * i);
+            Transform frame = ProceduralShapes.BuildCornerFrame(transform, 1f, Color.yellow);
+            frame.position = new Vector3(pos.x, 0.1f, pos.z);
+            highlightFrames.Add(frame);
+        }
+    }
+    void ClearHighlight()
+    {
+        foreach (Transform frame in highlightFrames)
+        {
+            if (frame != null) Destroy(frame.gameObject);
+        }
+        highlightFrames.Clear();
+        highlightedDir = null;
     }
 
     protected override bool Activate()
     {
-        if (!TryGetOwnBomb(out Vector2Int bombCoord, out BombBase bomb)) return false;
-
-        List<Vector2Int> path = FindLandingPath(bombCoord, owner.FacingDir, out List<bool> wrapped, out bool found);
-        if (!found) return false; // nowhere to land within MaxBounces - don't throw at all
-
-        bomb.ThrowBounce(path, wrapped, ThrowDuration, ArcHeight);
+        // Runs server-side (via CmdActivate) - movement is already unlocked
+        // by Confirm() on the owning client itself, see its own comment.
+        Vector2Int origin = GridManager.Instance.WorldToGrid(owner.transform.position);
+        Vector2Int dir = owner.FacingDir;
+        for (int i = 1; i <= Range; i++)
+        {
+            ApplyHammerEffect(origin + dir * i);
+        }
+        // Always true - swinging at empty air is still a real swing that
+        // happened, unlike Jump/Throw which can be aimed at something that
+        // makes the attempt itself impossible.
         return true;
     }
 
-    bool TryGetOwnBomb(out Vector2Int bombCoord, out BombBase bomb)
+    void ApplyHammerEffect(Vector2Int coord)
     {
-        bombCoord = GridManager.Instance.WorldToGrid(owner.transform.position);
-        bomb = null;
-        if (!GridManager.Instance.TryGetCell(bombCoord, out GridCell cell) || cell.type != CellType.Bomb) return false;
-        bomb = cell.GetComponent<BombBase>();
-        return bomb != null && bomb.Owner == owner;
-    }
-
-    // Keeps hopping ThrowDistance cells at a time in `direction` from
-    // `start`, wrapping around the map edge (see GridManager.TryGetBounds)
-    // whenever a hop would otherwise run off it, recording every attempted
-    // cell along the way (including blocked ones - BombBase.ThrowBounce
-    // visibly bounces through each) until landing on a cell that isn't
-    // blocked (`found` = true) or MaxBounces attempts run out (`found` =
-    // false - caller should treat this as no valid throw at all). Capped
-    // at MaxBounces attempts - without a small hard cap here, a clear run
-    // could bounce (and wrap) all the way around the map, letting her
-    // threaten anywhere from anywhere the instant she has a bomb down,
-    // which is a lot stronger than intended for an opening move.
-    List<Vector2Int> FindLandingPath(Vector2Int start, Vector2Int direction, out List<bool> wrapped, out bool found)
-    {
-        List<Vector2Int> path = new List<Vector2Int>();
-        wrapped = new List<bool>();
-        found = false;
-
-        if (!GridManager.Instance.TryGetBounds(out int minX, out int maxX, out int minZ, out int maxZ))
+        if (GridManager.Instance.TryGetCell(coord, out GridCell cell))
         {
-            return path;
-        }
-        int walkMinX = minX + 1, walkMaxX = maxX - 1;
-        int walkMinZ = minZ + 1, walkMaxZ = maxZ - 1;
-
-        Vector2Int pos = start;
-        for (int i = 0; i < MaxBounces; i++)
-        {
-            Vector2Int rawNext = pos + direction * ThrowDistance;
-            Vector2Int next = new Vector2Int(
-                Wrap(rawNext.x, walkMinX, walkMaxX),
-                Wrap(rawNext.y, walkMinZ, walkMaxZ));
-            bool didWrap = next != rawNext;
-
-            path.Add(next);
-            wrapped.Add(didWrap);
-
-            if (!GridManager.Instance.IsOccupied(next) && !GridManager.Instance.IsPlayerAt(next))
+            switch (cell.type)
             {
-                found = true;
-                return path; // this one's clear - lands here
+                case CellType.Destructible:
+                    cell.GetComponent<DestructibleBlock>().Break(owner);
+                    return;
+                case CellType.Bomb:
+                    cell.GetComponent<BombBase>()?.DetonateSelfOnly();
+                    return;
+                case CellType.Wall:
+                case CellType.Pushable:
+                    return; // solid obstacle - blocks, no effect
             }
-            pos = next; // still blocked - bounce through it visually, keep going
+            // Spawn / MinionSpawn / Bush: walkable terrain, fall through to
+            // the character check below same as open floor would.
         }
-        return path; // ran out of bounces - found stays false, nothing to throw
+        TryHitPlayerAt(coord);
     }
 
-    static int Wrap(int value, int min, int max)
+    void TryHitPlayerAt(Vector2Int coord)
     {
-        int range = max - min + 1;
-        if (range <= 0) return value;
-        int offset = (value - min) % range;
-        if (offset < 0) offset += range;
-        return min + offset;
+        Network_Manager manager = Network_Manager.singleton as Network_Manager;
+        if (manager == null) return;
+
+        foreach (CharacterBase character in manager.Player_List)
+        {
+            if (character == owner || character.isDead) continue;
+            if (GridManager.Instance.WorldToGrid(character.transform.position) != coord) continue;
+            character.ApplyHammerHit(SlowDuration);
+            return;
+        }
     }
 }
 }
