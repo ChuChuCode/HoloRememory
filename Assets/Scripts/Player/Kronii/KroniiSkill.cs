@@ -240,5 +240,17 @@ public class KroniiSkill : CharacterSkillBase
             hasLastGhostPosition = true;
         }
     }
+
+    // ghost is a plain local Instantiate with no parent (so its own
+    // position can differ from owner's), not something Unity's hierarchy
+    // destruction cleans up on its own the way Noel's parented highlight
+    // frames are - without this it's left behind as an orphaned object
+    // whenever this skill instance goes away for any reason OTHER than its
+    // own GameObject being destroyed in the normal way, e.g. Sandbox's
+    // CmdDebugSwapCharacter destroying the whole character mid-session.
+    void OnDestroy()
+    {
+        if (ghost != null) Destroy(ghost);
+    }
 }
 }

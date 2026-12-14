@@ -94,6 +94,28 @@ public class Network_Manager : NetworkManager
     // per-machine local list pattern as Player_List, read by
     // ExplosionSegment to damage mobs the same way it damages players.
     public List<Minion> Minion_List = new List<Minion>();
+    [Header("Debug Sandbox")]
+    // Auto-loaded from Assets/Resources/Data/SandboxPlaceable, same pattern
+    // as characterSelectComponentsList/mapConfigList above - read by
+    // CharacterBase.CmdPlaceSandboxObject and SandboxPanelController's own
+    // placeable button list.
+    public List<SandboxPlaceableData> sandboxPlaceableList = new List<SandboxPlaceableData>();
+    // Placed, uncontrolled standing-character targets (e.g. "Dummy
+    // (Person)") - deliberately kept OUT of Player_List (see
+    // CharacterBase.CmdPlaceSandboxObject's own comment on why), which
+    // would otherwise make them invisible to anything that only checks
+    // Player_List/Minion_List for a valid damage target (ExplosionSegment,
+    // NoelSkill, BotanSkill, FallingBlock - all extended to check this too).
+    public List<CharacterBase> SandboxTargetCharacters = new List<CharacterBase>();
+    // Set by StartSandbox() - deliberately its own flag, NOT SoloModeActive,
+    // so none of Solo's win-condition/tutorial-event logic (CheckSoloWin,
+    // MonitorLevelEvents, etc.) accidentally engages for a sandbox session.
+    public bool SandboxModeActive;
+    // Stashed by StartSandbox(), read once by OnServerAddPlayer's own
+    // sandbox branch - the in-sandbox character picker
+    // (SandboxPanelController/CmdDebugSwapCharacter) is how you actually
+    // change character afterward, this is just the starting pick.
+    int sandboxStartingCharacterId;
     // Set by SteamLobby.HostLobby() from the Create Room screen's mode
     // picker, before GameSettings exists (it only spawns once Lobby_Scene
     // loads) - GameSettings.OnStartServer applies and clears this once it
@@ -155,6 +177,12 @@ public class Network_Manager : NetworkManager
         {
             levelConfigList.Add(levelObject as LevelConfig);
         }
+        // Initial SandboxPlaceableData
+        var sandboxPlaceableObjects = Resources.LoadAll("Data/SandboxPlaceable");
+        foreach (var sandboxPlaceableObject in sandboxPlaceableObjects)
+        {
+            sandboxPlaceableList.Add(sandboxPlaceableObject as SandboxPlaceableData);
+        }
         base.Awake();
     }
     // GameSettings used to only ever exist as a scene object placed inside
@@ -184,12 +212,12 @@ public class Network_Manager : NetworkManager
     {
         // A match already running has no spectator/late-join state to put a
         // fresh connection into - rather than leaving it connected with no
-        // player object (silently stuck), reject it outright. Solo Mode
-        // never loads Lobby_Scene at all (see StartSoloLevel) - its one and
-        // only connection (the host itself) arrives straight from whatever
-        // scene Solo Mode was started from, so it's exempted from this gate
-        // instead of being rejected.
-        if (SceneManager.GetActiveScene().name != "Lobby_Scene" && !SoloModeActive)
+        // player object (silently stuck), reject it outright. Solo Mode and
+        // Sandbox Mode both never load Lobby_Scene at all (see
+        // StartSoloLevel/StartSandbox) - their one and only connection (the
+        // host itself) arrives straight from whatever scene it was started
+        // from, so both are exempted from this gate instead of being rejected.
+        if (SceneManager.GetActiveScene().name != "Lobby_Scene" && !SoloModeActive && !SandboxModeActive)
         {
             conn.Disconnect();
             return;
@@ -231,7 +259,17 @@ public class Network_Manager : NetworkManager
             // started from to the chosen level's arena, reusing the exact
             // same Game spawn branch below (OnServerSceneChanged) as
             // multiplayer.
-            if (SoloModeActive && CurrentSoloLevel != null)
+            if (SandboxModeActive)
+            {
+                player.CharacterID = sandboxStartingCharacterId;
+                // Same reasoning as the solo branch below - nothing else
+                // sets GameSettings.MapName outside the Lobby's own map
+                // carousel, which Sandbox (same as Solo) skips entirely.
+                if (GameSettings.Instance != null) GameSettings.Instance.MapName = "test_01";
+                ChangeScene("test_01");
+                onlineScene = multiplayerOnlineScene;
+            }
+            else if (SoloModeActive && CurrentSoloLevel != null)
             {
                 player.CharacterID = CurrentSoloLevel.Character != null ? CurrentSoloLevel.Character.ID : -1;
                 // Multiplayer keeps this in sync via LobbyController.change_map
@@ -317,6 +355,49 @@ public class Network_Manager : NetworkManager
         ModeSelectPanel.ReturnToLevelSelect = true;
         StopHost();
     }
+    // Debug/sandbox test map (see MapConfig.MapCategory.Test, "test_01" -
+    // already hidden from the Lobby's map carousel, never referenced by any
+    // LevelConfig, open floor plan) - same direct host-start shape as
+    // StartSoloLevel, but with no LevelConfig/win condition at all.
+    // startingCharacterId is just the INITIAL pick - DebugSandboxBootstrap
+    // calls this with a fixed default, since the in-sandbox character picker
+    // (SandboxPanelController/CmdDebugSwapCharacter) is how you actually
+    // change it afterward.
+    public void StartSandbox(int startingCharacterId)
+    {
+        SandboxModeActive = true;
+        sandboxStartingCharacterId = startingCharacterId;
+        // Network_Manager is a DontDestroyOnLoad singleton - without this a
+        // second sandbox session in the same play session would start with
+        // stale (destroyed) references left over from the last one.
+        SandboxTargetCharacters.Clear();
+        if (GameSettings.Instance != null) GameSettings.Instance.matchFinished = false;
+        // Same onlineScene dance as StartSoloLevel - see its own comment for
+        // why this can't just be restored synchronously right after
+        // StartHost().
+        multiplayerOnlineScene = onlineScene;
+        onlineScene = "";
+        StartHost();
+    }
+    // Called by LeaveGamePanel when leaving the sandbox mid-session via the
+    // ESC menu - same shape as LeaveSoloMatch (matchEnding guard first, then
+    // StopHost(), no ChangeScene("Lobby_Scene") since Sandbox never set up
+    // any of the Lobby's own GameSettings/PlayerObject hookups either).
+    // Unlike LeaveSoloMatch, doesn't set ReturnToLevelSelect - that routes to
+    // the Solo tutorial's own Level Select screen, which Sandbox was never
+    // launched from and has no reason to land on; ReturnToGameUI alone is
+    // enough to skip back past Title.
+    public void LeaveSandbox()
+    {
+        if (!SandboxModeActive) return;
+        matchEnding = true;
+        SandboxModeActive = false;
+        // NOT ReturnToGameUI - that lands on Multiplayer's Host/Join screen,
+        // which Sandbox never went through in the first place (see
+        // StartSandbox). ReturnToModeSelect lands back on Mode Select itself.
+        ModeSelectPanel.ReturnToModeSelect = true;
+        StopHost();
+    }
     // Prefer a color nobody currently in the room is using, so a fresh
     // joiner doesn't land on the same color as an existing player by luck
     // of the count (players are free to re-pick, so a plain round robin by
@@ -384,7 +465,10 @@ public class Network_Manager : NetworkManager
     // Title screen.
     public override void OnClientDisconnect()
     {
-        if (!ModeSelectPanel.ReturnToGameUI)
+        // ReturnToModeSelect is Sandbox's own version of a voluntary leave
+        // (see LeaveSandbox) - same "already handled, don't also route to
+        // the lobby browser" reasoning as ReturnToGameUI.
+        if (!ModeSelectPanel.ReturnToGameUI && !ModeSelectPanel.ReturnToModeSelect)
         {
             ReturnToLobbyBrowser = true;
         }
@@ -517,6 +601,11 @@ public class Network_Manager : NetworkManager
                 {
                     gameplayInsance.lives = CurrentSoloLevel.LivesOverride;
                 }
+                // Sandbox testing shouldn't end the whole session just
+                // because a test character got hit once - same idea as
+                // LivesOverride above, just a flat generous number instead
+                // of a per-level value (there's no LevelConfig here at all).
+                if (SandboxModeActive) gameplayInsance.lives = 99;
                 // Now actually spawned/server-authoritative, so isServer reads
                 // correctly - sets currentHealth = maxHealth instead of
                 // relying on the SyncVar's hardcoded default of 1.
@@ -541,7 +630,7 @@ public class Network_Manager : NetworkManager
                 // multiplayer lobby (or the 180s default) could cut a solo
                 // level short with an ambiguous "still alive but out of
                 // time" outcome.
-                if (SoloModeActive) GameSettings.Instance.TimeLimit = -1f;
+                if (SoloModeActive || SandboxModeActive) GameSettings.Instance.TimeLimit = -1f;
             }
             // Don't arm the countdown yet - everyone's isInputLocked stays
             // true (set above) until WaitForAllPlayersLoadedThenStartMatch
@@ -786,15 +875,21 @@ public class Network_Manager : NetworkManager
             yield return StartCoroutine(PlayDialogueAndWait(CurrentSoloLevel.IntroDialogue));
         }
 
+        // Sandbox testing shouldn't sit through a 3-2-1/"Start" flash every
+        // time you swap characters or just want to get moving again - a 0
+        // duration here means ApplyMatchCountdown's remaining<=0 check never
+        // even calls MatchCountdownUI.StartCountdown, and input below
+        // unlocks on the very next frame instead of after the real wait.
+        float lockDuration = SandboxModeActive ? 0f : matchStartLockDuration;
         // Setting this SyncVar fires its hook immediately wherever it's set
         // (same as Mode/MapName already do), including on the host's own
         // client - no separate manual push needed.
         if (GameSettings.Instance != null)
         {
-            GameSettings.Instance.matchCountdownEndTime = NetworkTime.time + matchStartLockDuration;
+            GameSettings.Instance.matchCountdownEndTime = NetworkTime.time + lockDuration;
             GameSettings.Instance.MatchTimerArmed = true;
         }
-        StartCoroutine(UnlockInputAfterMatchStart());
+        StartCoroutine(UnlockInputAfterMatchStart(lockDuration));
         if (SoloModeActive) StartCoroutine(MonitorLevelEvents());
     }
     // Watches CurrentSoloLevel.Events for the rest of the match, firing each
@@ -1102,9 +1197,9 @@ public class Network_Manager : NetworkManager
     // not populated inside the spawn loop itself: CharacterBase.Awake()
     // (which does the Player_List.Add) runs synchronously at Instantiate
     // time, well before any of this elapses.
-    IEnumerator UnlockInputAfterMatchStart()
+    IEnumerator UnlockInputAfterMatchStart(float lockDuration)
     {
-        yield return new WaitForSeconds(matchStartLockDuration);
+        yield return new WaitForSeconds(lockDuration);
         foreach (CharacterBase character in Player_List)
         {
             if (character != null && !character.isDead) character.isInputLocked = false;

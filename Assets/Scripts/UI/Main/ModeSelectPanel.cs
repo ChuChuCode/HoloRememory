@@ -34,6 +34,11 @@ public class ModeSelectPanel : MonoBehaviour
     // pattern as ReturnToGameUI/Network_Manager.ReturnToLobbyBrowser, so the
     // player lands back on Level Select instead of Title.
     public static bool ReturnToLevelSelect = false;
+    // Set by Network_Manager.LeaveSandbox() - Sandbox never went through
+    // Multiplayer's Host/Join screen in the first place (see StartSandbox),
+    // so landing there on the way out (what ReturnToGameUI means) makes no
+    // sense; this lands back on Mode Select itself instead.
+    public static bool ReturnToModeSelect = false;
 
     void Start()
     {
@@ -68,6 +73,15 @@ public class ModeSelectPanel : MonoBehaviour
     // Called instead by PressAnyKey.Start() (lives on Title, always active).
     public void CheckReturnToGameUI()
     {
+        // Set when Sandbox is left (see Network_Manager.LeaveSandbox) -
+        // checked first, same reasoning as ReturnToLevelSelect below.
+        if (ReturnToModeSelect)
+        {
+            ReturnToModeSelect = false;
+            ReturnToGameUI = false;
+            Open();
+            return;
+        }
         // Set when a solo level just ended (win or loss, see
         // Network_Manager.EndMatchAfterDelay) - skip Title and go straight
         // back to Level Select instead of stranding the player.
@@ -118,6 +132,20 @@ public class ModeSelectPanel : MonoBehaviour
         if (SoloLevelSelect == null) return;
         gameObject.SetActive(false);
         SoloLevelSelect.Open();
+    }
+    // Sandbox Card - standalone open test map (see Network_Manager.StartSandbox),
+    // no lobby/pre-match screen needed since the in-sandbox panel (SandboxPanelController)
+    // handles character/object selection after loading in.
+    public void Sandbox()
+    {
+        Network_Manager manager = Network_Manager.singleton as Network_Manager;
+        if (manager == null) return;
+        gameObject.SetActive(false);
+        // ID 0 is Assets/Resources/Data/Character/0_Debug.asset - a blank
+        // CharacterBase (DebugNoSkill, no real skill) made specifically as
+        // Sandbox's starting character, hidden from the real Lobby carousel
+        // (CharacterSelectComponent.HiddenFromCharacterSelect).
+        manager.StartSandbox(0);
     }
     // Setting Button
     public void Setting()

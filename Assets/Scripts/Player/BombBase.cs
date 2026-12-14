@@ -418,9 +418,9 @@ public class BombBase : NetworkBehaviour
             Vector2Int coord = origin + direction * i;
             if (GridManager.Instance.TryGetCell(coord, out GridCell cell))
             {
-                if (cell.type == CellType.Wall || cell.type == CellType.Pushable) break;
+                if (cell.type == CellType.Wall) break;
                 cells.Add(coord);
-                if (cell.type == CellType.Destructible || cell.type == CellType.Bomb) break;
+                if (cell.type == CellType.Destructible || cell.type == CellType.Pushable || cell.type == CellType.Bomb) break;
             }
             else
             {
@@ -429,9 +429,10 @@ public class BombBase : NetworkBehaviour
         }
         return cells;
     }
-    // Walk the grid step by step in one direction, stopping at walls (and
-    // Pushable crates, which block a blast the same way) and breaking (then
-    // stopping past) the first destructible block found.
+    // Walk the grid step by step in one direction, stopping at walls, and
+    // breaking (then stopping past) the first Destructible or Pushable
+    // block found - both break, the only difference is Destructible also
+    // rolls an item drop (see DestructibleBlock.Break).
     private void SideExoplosion(Vector2Int origin, Vector2Int direction)
     {
         for (int i = 1; i <= BombPower; i++)
@@ -440,7 +441,17 @@ public class BombBase : NetworkBehaviour
 
             if (GridManager.Instance.TryGetCell(coord, out GridCell cell))
             {
-                if (cell.type == CellType.Wall || cell.type == CellType.Pushable) return;
+                if (cell.type == CellType.Wall) return;
+
+                if (cell.type == CellType.Pushable)
+                {
+                    // Breaks the same way a Destructible block does instead
+                    // of just stopping the blast - in every mode, not just
+                    // Sandbox (see PushableBlock.Break's own comment, which
+                    // this supersedes).
+                    cell.GetComponent<PushableBlock>().Break();
+                    return;
+                }
 
                 if (cell.type == CellType.Destructible)
                 {

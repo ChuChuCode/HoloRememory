@@ -60,9 +60,10 @@ public abstract class CharacterSkillBase : NetworkBehaviour
         // once up front so the HUD bar isn't just blank until the first
         // regen tick. A Cooldown-type skill has no SyncVar hook to piggyback
         // on at all (see LateUpdate below), so this just seeds the bar as
-        // "fully ready" - CooldownSeconds/CooldownSeconds.
+        // "fully ready" - Cost/Cost (Cost doubles as the cooldown duration
+        // in seconds for this resource type).
         if (!isLocalPlayer) return;
-        float barMax = IsCooldownType ? data.CooldownSeconds : MaxSkillEnergy;
+        float barMax = IsCooldownType ? Cost : MaxSkillEnergy;
         float barCurrent = IsCooldownType ? barMax : skillEnergy;
         SkillEnergyUI.instance?.InitSkillEnergy(barCurrent, barMax);
         SkillEnergyUI.instance?.SetSkillInfo(
@@ -105,7 +106,7 @@ public abstract class CharacterSkillBase : NetworkBehaviour
     {
         if (!isLocalPlayer || !IsCooldownType) return;
         float remaining = Mathf.Max(0f, cooldownReadyTime - Time.time);
-        SkillEnergyUI.instance?.UpdateSkillEnergy(data.CooldownSeconds - remaining);
+        SkillEnergyUI.instance?.UpdateSkillEnergy(Cost - remaining);
     }
 
     // Server-only, clamped to MaxSkillEnergy. Called every frame by this
@@ -115,6 +116,17 @@ public abstract class CharacterSkillBase : NetworkBehaviour
     public void AddSkillEnergy(float amount)
     {
         skillEnergy = Mathf.Min(skillEnergy + amount, MaxSkillEnergy);
+    }
+
+    // Sandbox testing shortcut (see CharacterBase.CmdDebugRefillSkill,
+    // which already gates this on SandboxModeActive before calling here) -
+    // instantly ready regardless of resource type, instead of waiting out
+    // the real regen/cooldown.
+    [Server]
+    public void DebugRefill()
+    {
+        skillEnergy = MaxSkillEnergy;
+        cooldownReadyTime = Time.time;
     }
 
     // Per-character extra condition for actually using the skill right now
@@ -180,7 +192,7 @@ public abstract class CharacterSkillBase : NetworkBehaviour
         {
             if (IsCooldownType)
             {
-                cooldownReadyTime = Time.time + data.CooldownSeconds;
+                cooldownReadyTime = Time.time + Cost;
             }
             else
             {

@@ -6,6 +6,19 @@ namespace HR.Map{
 // ground indicators (no art assets available) - used by both
 // TutorialWaypointMarker (the "walk here" tutorial cue) and CharacterBase's
 // GridHighlight (the marker under every character).
+//
+// TODO(per-cell preview, not started, general - not specific to any one
+// skill): every range/target-cell preview built from BuildCornerFrame today
+// (Rui's Hawk Eye blast range, Noel's Hammer Swing range) is the same flat
+// floor marker regardless of what's actually occupying the cell - discussed
+// with user, applies to any current/future skill using these:
+//   1. A cell with a Destructible/Bomb in it should highlight/flash that
+//      object itself instead - the floor frame sits right under it,
+//      invisible.
+//   2. An empty cell's floor frame is easy to miss depending on camera
+//      angle - add something that stands up off the floor (a cylinder/
+//      pillar, maybe via BuildConeMesh/a new mesh here) so it reads from a
+//      distance too, not just straight down.
 public static class ProceduralShapes
 {
     // Perfectly flat (zero-thickness) disc, centered at the mesh's local
@@ -126,6 +139,35 @@ public static class ProceduralShapes
         }
 
         return frameObj.transform;
+    }
+
+    // Two-part placeholder prop (cylinder handle + cube head) for a skill
+    // that swings something with no real art/model yet (e.g. Noel's Hammer
+    // Swing) - pivoted at the bottom of the handle, so rotating the
+    // returned root around its local X axis raises/swings the head, the
+    // same way a real held weapon would pivot from the hand.
+    public static Transform BuildHammer(Transform parent, float handleLength, float headSize, Color headColor)
+    {
+        GameObject root = new GameObject("Hammer");
+        root.transform.SetParent(parent, false);
+
+        GameObject handle = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        handle.name = "Handle";
+        UnityEngine.Object.Destroy(handle.GetComponent<Collider>());
+        handle.transform.SetParent(root.transform, false);
+        handle.transform.localScale = new Vector3(headSize * 0.15f, handleLength * 0.5f, headSize * 0.15f);
+        handle.transform.localPosition = new Vector3(0f, handleLength * 0.5f, 0f);
+        ApplyColor(handle.GetComponent<Renderer>(), new Color(0.4f, 0.26f, 0.13f));
+
+        GameObject head = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        head.name = "Head";
+        UnityEngine.Object.Destroy(head.GetComponent<Collider>());
+        head.transform.SetParent(root.transform, false);
+        head.transform.localScale = Vector3.one * headSize;
+        head.transform.localPosition = new Vector3(0f, handleLength, 0f);
+        ApplyColor(head.GetComponent<Renderer>(), headColor);
+
+        return root.transform;
     }
 
     public static void ApplyColor(Renderer renderer, Color color)

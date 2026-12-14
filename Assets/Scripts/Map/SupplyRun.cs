@@ -62,6 +62,10 @@ public class SupplyRun : NetworkBehaviour
         // it. Multiplayer rooms have their own equivalent toggle instead
         // (see GameSettings.SupplyRunEnabled, set on the Create Room screen).
         Network_Manager manager = Network_Manager.singleton as Network_Manager;
+        // A test dummy getting randomly buried under an airdrop crate isn't
+        // useful - Sandbox always opts out, independent of the room's own
+        // SupplyRunEnabled toggle (which Sandbox never shows a UI for anyway).
+        if (manager != null && manager.SandboxModeActive) return;
         if (manager != null && manager.SoloModeActive)
         {
             if (manager.CurrentSoloLevel != null && !manager.CurrentSoloLevel.EnableSupplyRun) return;

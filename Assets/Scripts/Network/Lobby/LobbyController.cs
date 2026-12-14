@@ -103,6 +103,7 @@ public class LobbyController : MonoBehaviour
         // from the old Select_Scene, which no longer exists as a separate step).
         foreach (CharacterSelectComponent characterSelectComponent in Manager.characterSelectComponentsList)
         {
+            if (characterSelectComponent.HiddenFromCharacterSelect) continue;
             CharacterSelectItem item = Instantiate(CharacterPrefab);
             item.SetCharacterData(characterSelectComponent.ID, characterSelectComponent.CharacterImage, characterSelectComponent.SelectAudio);
             item.transform.SetParent(CharacterSelectPanel);

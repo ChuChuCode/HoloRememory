@@ -82,8 +82,10 @@ public class Minion : Health
     }
 
     // Called by Network_Manager.UnlockInputAfterMatchStart, once, after
-    // the match-start lock window - not before.
-    public void BeginWandering()
+    // the match-start lock window - not before. Virtual so the debug
+    // sandbox's Dummy (a test target that should stay put, not wander off)
+    // can override this as a no-op instead.
+    public virtual void BeginWandering()
     {
         StartCoroutine(WanderRoutine());
     }

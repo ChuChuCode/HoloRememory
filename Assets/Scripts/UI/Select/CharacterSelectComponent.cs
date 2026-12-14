@@ -21,6 +21,11 @@ public class CharacterSelectComponent : ScriptableObject
 {
     public int ID;
     public string CharacterName;
+    // True for Sandbox's own blank starting character (ID 0, no real skill) -
+    // not a pick anyone should make in a real match's Lobby carousel, but
+    // SandboxPanelController's own character list (which reuses this same
+    // list) still shows it, so it stays selectable there.
+    public bool HiddenFromCharacterSelect;
     [Header("Sprite")]
     public Sprite CharacterImage;
     public AudioClip SelectAudio;

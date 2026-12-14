@@ -3,6 +3,7 @@ using Mirror;
 using UnityEngine;
 using HR.Network;
 using HR.Object.Player;
+using HR.Object.Minions;
 
 namespace HR.Map{
 // Sudden Death's falling block - spawned by Network_Manager's sudden-death
@@ -95,6 +96,35 @@ public class FallingBlock : NetworkBehaviour
             if (GridManager.Instance.WorldToGrid(character.transform.position) == coord)
             {
                 character.EliminateInstantly();
+            }
+        }
+
+        // Sandbox's placed standing-character targets (e.g. "Dummy
+        // (Person)") are deliberately kept OUT of Player_List - see
+        // Network_Manager.SandboxTargetCharacters' own comment. Moot in
+        // practice today (Sandbox forces TimeLimit = -1, so Sudden Death
+        // never actually triggers there), but kept consistent with every
+        // other damage source this session already extended to check it.
+        foreach (CharacterBase character in manager.SandboxTargetCharacters)
+        {
+            if (character == null || character.isDead) continue;
+            if (GridManager.Instance.WorldToGrid(character.transform.position) == coord)
+            {
+                character.EliminateInstantly();
+            }
+        }
+
+        // Minions (and the debug sandbox's Dummy) had no Sudden Death
+        // interaction at all before this - same instant-out treatment as a
+        // player, just via HealthDamage instead of EliminateInstantly
+        // (Minion has no lives-vs-permanent-death split, so a large flat
+        // amount is the simplest way to guarantee a kill in one hit).
+        foreach (Minion minion in manager.Minion_List)
+        {
+            if (minion == null || minion.isDead) continue;
+            if (GridManager.Instance.WorldToGrid(minion.transform.position) == coord)
+            {
+                minion.HealthDamage(9999);
             }
         }
     }

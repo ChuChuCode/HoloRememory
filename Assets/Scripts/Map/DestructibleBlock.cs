@@ -101,6 +101,16 @@ public class DestructibleBlock : NetworkBehaviour
             rend.enabled = false;
         }
 
+        // A stacked Yukimin (see LamySkill.SpawnYukimin/BlockStackHolder)
+        // rides this block instead of going down with it - hand off before
+        // destroying so it drops to floor level and becomes a normal,
+        // independent pushable block in this one's place.
+        BlockStackHolder stack = GetComponent<BlockStackHolder>();
+        if (stack != null && stack.Passenger != null)
+        {
+            stack.Passenger.PromoteToGround(coord);
+        }
+
         NetworkServer.Destroy(gameObject);
     }
 

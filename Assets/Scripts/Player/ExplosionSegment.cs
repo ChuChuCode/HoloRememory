@@ -47,6 +47,17 @@ public class ExplosionSegment : NetworkBehaviour
             character.HealthDamage(damage);
         }
 
+        // Sandbox's placed standing-character targets (e.g. "Dummy
+        // (Person)") are deliberately kept OUT of Player_List - see
+        // Network_Manager.SandboxTargetCharacters' own comment.
+        foreach (CharacterBase character in manager.SandboxTargetCharacters)
+        {
+            if (character == null || character.isDead || hitTargets.Contains(character)) continue;
+            if (GridManager.Instance.WorldToGrid(character.transform.position) != cell) continue;
+            hitTargets.Add(character);
+            character.HealthDamage(damage);
+        }
+
         foreach (Minion minion in manager.Minion_List)
         {
             if (minion.isDead || hitMinions.Contains(minion)) continue;

@@ -10,7 +10,10 @@ namespace HR.Object.Skill{
 // is entirely inherited from BombBase, untouched, so it reuses the exact
 // same fire range / block destruction / chain reaction / item drop system
 // every normal bomb already uses.
-public class SSRBBomb : BombBase
+// IHomingSummon/IPlayerSummon: see their own files - SSRB is the first
+// implementer of both, not a hardcoded special case any call site should
+// need to know the concrete type of.
+public class SSRBBomb : BombBase, IHomingSummon, IPlayerSummon
 {
     // A Transform rather than CharacterBase - the fallback target when no
     // enemy is around is the nearest destructible block, which has no

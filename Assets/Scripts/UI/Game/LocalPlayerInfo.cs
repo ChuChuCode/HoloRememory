@@ -31,6 +31,15 @@ public class LocalPlayerInfo : NetworkBehaviour
     }
     void Update()
     {
+        // This component sits directly on the "Game Duration" box itself
+        // (Time_Text is a child) - a match timer makes no sense in Sandbox
+        // (TimeLimit is forced to -1, see Network_Manager.OnServerSceneChanged),
+        // so hide the whole box instead of just showing "unlimited" text in it.
+        if (Manager != null && Manager.SandboxModeActive)
+        {
+            if (gameObject.activeSelf) gameObject.SetActive(false);
+            return;
+        }
         Time_Text.text = Time_format();
 
         // Server-authoritative - once time's up, don't end the match

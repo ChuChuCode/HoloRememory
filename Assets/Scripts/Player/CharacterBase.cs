@@ -14,6 +14,7 @@ using HR.Map;
 using HR.Network.Select;
 using HR.Story;
 using HR.Save;
+using HR.Object.Minions;
 
 namespace HR.Object.Player{
 // [RequireComponent(typeof(NavMeshAgent))]
@@ -86,6 +87,19 @@ public abstract class CharacterBase: Health
     public int bombAmount;
     public int maxBombAmount = 1;
     public int bombPower = 1;
+    // Permanent for the rest of the match, same as bombAmount/bombPower/
+    // moveSpeed above - granted by WallPassItem/BombPassItem and read only
+    // by this same character's own OnCollisionEnter below, so (like those
+    // three) it isn't a SyncVar; TargetSyncPassBuffs mirrors how they reach
+    // a non-host owning client. "Wall" here means Destructible blocks only
+    // (the bombable kind) - Wall/Pushable stay solid regardless.
+    public bool canPassWalls;
+    public bool canPassBombs;
+    // Set once in Awake, before anything can touch moveSpeed/bombPower/
+    // maxBombAmount - see their own use in CmdDebugFullReset.
+    float baseMoveSpeed;
+    int baseBombPower;
+    int baseMaxBombAmount;
     [SerializeField] protected BombBase Bomb_Prefab;
     // Set by Miko's Blaze skill (see MikoSkill.Activate) - EVERY bomb THIS
     // character places before Time.time reaches bombFireExpiryTime leaves
@@ -258,6 +272,14 @@ public abstract class CharacterBase: Health
             Debug.LogError("CharacterBase must have a CharacterSkillBase Component.");
         }
         networkAnimator = GetComponent<NetworkAnimator>();
+        // Captured once, before anything (an item pickup, Sandbox's own
+        // stat-boost buttons) ever touches these - lets Sandbox's "Full
+        // Reset" put a character back to ITS OWN actual baseline instead of
+        // some hardcoded one-size value every character would otherwise
+        // get flattened to.
+        baseMoveSpeed = moveSpeed;
+        baseBombPower = bombPower;
+        baseMaxBombAmount = maxBombAmount;
         Manager.Player_List.Add(this);
         DontDestroyOnLoad(gameObject);
         ReplaceGridHighlightWithCornerFrame();
@@ -297,6 +319,11 @@ public abstract class CharacterBase: Health
     }
     protected virtual void OnDisable()
     {
+        // See skipInputTeardown's comment - mid-swap, a replacement
+        // character is already relying on this same shared Player map
+        // staying enabled; disabling it here would cut off ITS input with
+        // nothing left to ever turn it back on.
+        if (skipInputTeardown) return;
         InputComponent.instance.playerInput.Player.Disable();
         InputComponent.instance.playerInput.UI.Enable();
     }
@@ -338,18 +365,29 @@ public abstract class CharacterBase: Health
         InputComponent.instance.playerInput.Player.Move.canceled += OnMovementCancelled;
 
         // Option
-        InputComponent.instance.playerInput.Player.Option.started += _ => OnEscKeyClick();
+        InputComponent.instance.playerInput.Player.Option.started += OnOptionStarted;
 
         // Tab for Player Info
-        InputComponent.instance.playerInput.Player.Tab.started += _ => OnTabKeyDown();
-        InputComponent.instance.playerInput.Player.Tab.canceled += _ => OnTabKeyUp();
+        InputComponent.instance.playerInput.Player.Tab.started += OnTabStarted;
+        InputComponent.instance.playerInput.Player.Tab.canceled += OnTabCanceled;
 
-        InputComponent.instance.playerInput.Player.Bomb.started += _ => StartHoldingBomb();
-        InputComponent.instance.playerInput.Player.Bomb.canceled += _ => isHoldingBomb = false;
+        InputComponent.instance.playerInput.Player.Bomb.started += OnBombStarted;
+        InputComponent.instance.playerInput.Player.Bomb.canceled += OnBombCanceled;
 
         // Skill - gated entirely by skillComponent's own energy check, not
         // by anything here.
-        InputComponent.instance.playerInput.Player.Skill.started += _ => skillComponent.TryActivate();
+        InputComponent.instance.playerInput.Player.Skill.started += OnSkillStarted;
+
+        // Debug sandbox only - plain MonoBehaviours (not NetworkBehaviour),
+        // safe to attach at runtime like this since they're never spawned
+        // over the network themselves; they just call this already-spawned
+        // character's own Commands (CmdPlaceSandboxObject/
+        // CmdDebugSwapCharacter) below.
+        if (Manager.SandboxModeActive)
+        {
+            gameObject.AddComponent<SandboxPlacementController>();
+            gameObject.AddComponent<SandboxPanelController>();
+        }
     }
     protected virtual void Update()
     {
@@ -431,6 +469,46 @@ public abstract class CharacterBase: Health
     // alive" count - a player mid-respawn-wait still has lives left.
     protected override void OnHealthDepleted()
     {
+        // Testing shouldn't ever get interrupted by a death screen, input
+        // lock, random-spawn teleport, or (after enough hits) a real
+        // elimination/match-end screen - skip the whole lives/respawn-wait
+        // pipeline below and just stand back up immediately, in place,
+        // full health, lives untouched.
+        if (Manager.SandboxModeActive)
+        {
+            // TargetClearDebuffs is a [TargetRpc] - a null connection just
+            // logs an error and returns (confirmed from Mirror's own
+            // NetworkBehaviour.SendTargetRPCInternal), it does NOT throw, so
+            // this guard is just to avoid that log noise for a placed
+            // standing-character target (e.g. "Dummy (Person)"), which has
+            // no owning connection - it was never the actual cause of
+            // anything failing to reset below.
+            if (connectionToClient != null) TargetClearDebuffs(connectionToClient);
+            RpcStopDebuffFlash();
+
+            // A placed standing-character target (e.g. "Dummy (Person)") -
+            // just gone, no grey-screen/respawn theatrics. ClearSandboxCell
+            // destroys it the same way for the "Clear" button; this is just
+            // "killed by a bomb" reaching that same end state.
+            if (Manager.SandboxTargetCharacters.Contains(this))
+            {
+                Manager.SandboxTargetCharacters.Remove(this);
+                NetworkServer.Destroy(gameObject);
+                return;
+            }
+
+            // The real player character: same grey dead-screen/respawn-wait
+            // cycle as an ordinary mid-match life loss below
+            // (isWaitingToRespawn's own hook already drives DeadScreen for
+            // the local player) - it just never costs a life or reaches
+            // base.OnHealthDepleted()/isDead, so the match can't end here,
+            // and it respawns in place instead of at a random spawn point
+            // (nothing to fairly respawn away from in a sandbox).
+            isWaitingToRespawn = true;
+            StartCoroutine(SandboxRespawnAfterDelay());
+            return;
+        }
+
         // Debuffs run on a plain timer on the owning client with no death
         // check of their own - without this, dying mid-debuff would still
         // leave forcedAutoBomb/controlsReversed active into the next life
@@ -476,6 +554,15 @@ public abstract class CharacterBase: Health
 
         InitialHealth();
         transform.position = GridManager.Instance.GetRandomSpawnPosition();
+        isWaitingToRespawn = false;
+    }
+    // Same grey-screen wait as RespawnAfterDelay, but reappears exactly
+    // where it died instead of teleporting to a map spawn point.
+    IEnumerator SandboxRespawnAfterDelay()
+    {
+        yield return new WaitForSeconds(respawnDelay);
+
+        InitialHealth();
         isWaitingToRespawn = false;
     }
     // Fires on every peer whenever this SyncVar arrives/changes - covers the
@@ -569,10 +656,38 @@ public abstract class CharacterBase: Health
     protected virtual void OnDisconnect()
     {
     }
+    // Set true by CmdDebugSwapCharacter right before destroying this - a
+    // replacement character is already alive and relying on the shared
+    // InputComponent.instance.playerInput for its own input. Guards TWO
+    // separate teardown steps below that are each fine on every OTHER
+    // destroy path (disconnect, end of match - nothing needs input bound
+    // anymore there) but actively break the replacement if they run here:
+    // OnDisable's Player.Disable() would cut off its input map with nothing
+    // left to ever re-enable it (its own OnEnable already ran, earlier,
+    // before this object's deferred destroy catches up to it), and
+    // InputComponent.Reset() fully disposes/recreates playerInput, wiping
+    // the replacement's freshly-(re)subscribed handlers too.
+    protected bool skipInputTeardown;
     protected virtual void OnDestroy()
     {
+        // NOT gated on isLocalPlayer: ReplacePlayerForConnection(KeepAuthority)
+        // (see CmdDebugSwapCharacter) clears THIS object's own isLocalPlayer
+        // back to false (via its queued ChangeOwnerMessage) before this
+        // deferred Destroy even runs, so that check was never true here in
+        // practice, leaving the old subscriptions dangling - exactly the bug
+        // this is meant to fix. -= on a handler that was never added (any
+        // remote player's own character, which never subscribed at all) is
+        // always a safe no-op, so this is correct unconditionally.
+        InputComponent.instance.playerInput.Player.Move.performed -= CharacterMove;
+        InputComponent.instance.playerInput.Player.Move.canceled -= OnMovementCancelled;
+        InputComponent.instance.playerInput.Player.Option.started -= OnOptionStarted;
+        InputComponent.instance.playerInput.Player.Tab.started -= OnTabStarted;
+        InputComponent.instance.playerInput.Player.Tab.canceled -= OnTabCanceled;
+        InputComponent.instance.playerInput.Player.Bomb.started -= OnBombStarted;
+        InputComponent.instance.playerInput.Player.Bomb.canceled -= OnBombCanceled;
+        InputComponent.instance.playerInput.Player.Skill.started -= OnSkillStarted;
         // Reset all bindings
-        InputComponent.instance.Reset();
+        if (!skipInputTeardown) InputComponent.instance.Reset();
         // Destroy(Free_CameParent);
         // Covers a disconnect (Mirror destroys this on every peer once the
         // connection drops) - without this, a remote client's own
@@ -640,6 +755,26 @@ public abstract class CharacterBase: Health
                 ? new Vector2Int(moveVector.x > 0 ? 1 : -1, 0)
                 : new Vector2Int(0, moveVector.y > 0 ? 1 : -1);
             CmdReportTutorialMove(moveVector.x, moveVector.y);
+            // Rotate the instant facingDir changes, not on the next
+            // FixedUpdate tick (moved here from there) - FixedUpdate runs on
+            // a fixed timestep that isn't synced to this input callback's
+            // own timing, while NoelSkill's aim-preview reads FacingDir
+            // every rendered Update() frame instead. A quick re-aim tap
+            // (not held) could land between two FixedUpdate ticks, so the
+            // body's rotation (and anything physically parented to this
+            // transform, e.g. Noel's raised hammer prop) kept showing the
+            // PREVIOUS direction for up to one whole tick after the preview
+            // had already moved on - with quick successive taps (exactly
+            // how aiming is normally tested) that lag never fully caught up,
+            // reading as a constant, fixed offset between facing and the
+            // skill's actual direction (a quarter-turn between each
+            // cardinal direction looks the same as "off by 90 degrees").
+            // Setting it right here, in lockstep with facingDir itself,
+            // removes the gap entirely.
+            if (!isInputLocked && InputRestriction != TutorialInputRestriction.BombOnly)
+            {
+                transform.rotation = Quaternion.LookRotation(new Vector3(facingDir.x, 0, facingDir.y));
+            }
         }
     }
     // Solo Mode tutorial-trigger flags (see LevelEventTrigger.MovedUp/Down/
@@ -669,6 +804,23 @@ public abstract class CharacterBase: Health
     {
         moveVector = Vector2.zero;
     }
+    // Named (not inline lambda) so OnDestroy can unsubscribe the exact same
+    // delegate - an inline lambda can never be removed with -=, it creates a
+    // brand new delegate instance every time. Without unsubscribing, a
+    // destroyed character's dangling handler stays in the multicast list
+    // forever; invoking it throws (MissingReferenceException), which aborts
+    // the whole multicast call and silently skips every handler added AFTER
+    // it - e.g. a freshly swapped-in Sandbox character's own handler never
+    // firing at all. Only ever surfaced once something destroyed and
+    // replaced the ACTIVE local character mid-session (CmdDebugSwapCharacter) -
+    // every other destroy path (disconnect, end of match) ends the whole
+    // session for this player anyway, so nothing was ever left needing input.
+    void OnOptionStarted(CallbackContext _) => OnEscKeyClick();
+    void OnTabStarted(CallbackContext _) => OnTabKeyDown();
+    void OnTabCanceled(CallbackContext _) => OnTabKeyUp();
+    void OnBombStarted(CallbackContext _) => StartHoldingBomb();
+    void OnBombCanceled(CallbackContext _) => isHoldingBomb = false;
+    void OnSkillStarted(CallbackContext _) => skillComponent.TryActivate();
     void FixedUpdate()
     {
         // Same guards as Update() - without these, this keeps running for
@@ -690,6 +842,10 @@ public abstract class CharacterBase: Health
         bool isMoving = canMove && moveVector != Vector2.zero;
         if (animator != null) animator.SetBool("isMove", isMoving);
 
+        // Facing rotation itself now lives in CharacterMove, set the instant
+        // facingDir changes rather than on this tick's own delay - see its
+        // own comment there for why.
+
         if (!canMove)
         {
             // Stopping here used to just mean "stop SETTING velocity" -
@@ -705,17 +861,6 @@ public abstract class CharacterBase: Health
             return;
         }
         rd.velocity = new Vector3(moveVector.x, 0, moveVector.y) * EffectiveMoveSpeed;
-
-        // Face the direction actually being moved in - keeps whatever
-        // direction it was last facing while standing still, same as
-        // facingDir (used by Jump/Bomb Push) already does. Direct transform
-        // assignment, not physics, so the Rigidbody's frozen rotation
-        // constraints don't fight it; replicated to other clients via the
-        // same NetworkTransform that already syncs rotation.
-        if (moveVector != Vector2.zero)
-        {
-            transform.rotation = Quaternion.LookRotation(new Vector3(moveVector.x, 0, moveVector.y));
-        }
 
         CheckPushableBlock();
     }
@@ -877,6 +1022,47 @@ public abstract class CharacterBase: Health
     {
         moveSpeed = speed;
         LocalPlayerHUD.Instance?.Refresh(this);
+    }
+    [Server]
+    public void GrantWallPass()
+    {
+        canPassWalls = true;
+        TargetSyncPassBuffs(connectionToClient, canPassWalls, canPassBombs);
+    }
+    [Server]
+    public void GrantBombPass()
+    {
+        canPassBombs = true;
+        TargetSyncPassBuffs(connectionToClient, canPassWalls, canPassBombs);
+    }
+    [TargetRpc]
+    void TargetSyncPassBuffs(NetworkConnection target, bool wallPass, bool bombPass)
+    {
+        canPassWalls = wallPass;
+        canPassBombs = bombPass;
+    }
+    // Wall Pass/Bomb Pass are permanent, so once a given obstacle collider
+    // has actually been touched while the matching buff is active, it can
+    // be ignored for good - this also naturally covers anything placed
+    // AFTER the buff was picked up (a bomb dropped later, say), since it's
+    // evaluated live on contact rather than snapshotting what exists now.
+    // isLocalPlayer-gated like every other movement-adjacent callback here -
+    // movement (and therefore its own collision) is client-authoritative,
+    // only ever actually driven by the owning client's physics.
+    void OnCollisionEnter(Collision collision)
+    {
+        if (!isLocalPlayer) return;
+        if (!canPassWalls && !canPassBombs) return;
+
+        bool shouldIgnore =
+            (canPassWalls && collision.collider.GetComponentInParent<DestructibleBlock>() != null) ||
+            (canPassBombs && collision.collider.GetComponentInParent<BombBase>() != null);
+        if (!shouldIgnore) return;
+
+        foreach (Collider myCollider in GetComponentsInChildren<Collider>())
+        {
+            Physics.IgnoreCollision(myCollider, collision.collider, true);
+        }
     }
     // Chaos item debuff - server picks one of two equally likely effects and
     // pushes it to the owning client only (both movement input and the
@@ -1329,6 +1515,307 @@ public abstract class CharacterBase: Health
     {
         bombAmount = Mathf.Min(bombAmount + 1, maxBombAmount);
         LocalPlayerHUD.Instance?.Refresh(this);
+    }
+
+    // Debug sandbox only - mid-session character swap, triggered by
+    // SandboxPanelController's own character list. Mirrors
+    // Network_Manager.OnServerSceneChanged's existing PlayerObject<->
+    // CharacterBase replace pattern, just CharacterBase-to-CharacterBase
+    // instead. Mount/debuff/skill-energy state intentionally does NOT carry
+    // over - a clean respawn as the new character, which is the right
+    // behavior for testing.
+    [Command]
+    public void CmdDebugSwapCharacter(int newCharacterID)
+    {
+        if (!Manager.SandboxModeActive) return;
+        CharacterSelectComponent component = Manager.characterSelectComponentsList.Find(c => c.ID == newCharacterID);
+        if (component == null || component.CharacterModel == null) return;
+
+        CharacterBase replacement = Instantiate(component.CharacterModel, transform.position, transform.rotation);
+        replacement.ConnectionID = ConnectionID;
+        replacement.PlayerIdNumber = PlayerIdNumber;
+        replacement.PlayerSteamID = PlayerSteamID;
+        replacement.TeamID = TeamID;
+        replacement.CharacterID = newCharacterID;
+        replacement.PlayerName = PlayerName;
+        replacement.lives = 99; // same generous sandbox allowance as the initial spawn
+        replacement.InitialHealth();
+        replacement.isInputLocked = false;
+
+        NetworkServer.ReplacePlayerForConnection(connectionToClient, replacement.gameObject, ReplacePlayerOptions.KeepAuthority);
+
+        Manager.Player_List.Remove(this);
+        // replacement's own Start() has already subscribed its input
+        // handlers by the time this object's OnDestroy() fires next frame -
+        // InputComponent.Reset() would dispose/recreate playerInput and
+        // wipe those fresh subscriptions too (see skipInputTeardown's comment).
+        skipInputTeardown = true;
+        // ReplacePlayerForConnection(KeepAuthority) just queued a
+        // ChangeOwnerMessage for THIS identity (clearing isLocalPlayer
+        // client-side while keeping hasAuthority) - that message only
+        // flushes in NetworkClient's LateUpdate, but Destroy's own
+        // host-mode client-side bookkeeping happens immediately. Destroying
+        // this object in the same frame races the two and the client can
+        // process ChangeOwner after the object's already gone locally
+        // ("OnChangeOwner: Could not find object with netId ..."). One
+        // frame's grace avoids it - same reason OnServerSceneChanged's own
+        // Lobby->Game replace leaves the old object for Destroy to catch up
+        // to instead of destroying it inline.
+        StartCoroutine(DestroyNextFrame(gameObject));
+    }
+    IEnumerator DestroyNextFrame(GameObject target)
+    {
+        yield return null;
+        NetworkServer.Destroy(target);
+    }
+
+    // Debug sandbox only - click-to-place, triggered by
+    // SandboxPlacementController's own raycast. coord is already resolved
+    // client-side (floor raycast + GridManager.WorldToGrid) - re-validated
+    // here, not trusted, same as every other server-authoritative action on
+    // this class.
+    [Command]
+    public void CmdPlaceSandboxObject(Vector2Int coord, int placeableId)
+    {
+        if (!Manager.SandboxModeActive) return;
+        SandboxPlaceableData placeable = Manager.sandboxPlaceableList.Find(p => p.ID == placeableId);
+        if (placeable == null || placeable.Prefab == null) return;
+        // Never drop something on top of a standing character - that's the
+        // one thing Sandbox placement can't just clear out of the way.
+        if (GridManager.Instance.IsPlayerAt(coord)) return;
+        // Same cell already has something sandbox-placed on it (or a map
+        // obstacle like a destructible/pushable/bush) - swap it out instead
+        // of silently rejecting the click, so re-picking a cell to try a
+        // different object doesn't first require manually clearing it.
+        ClearSandboxCell(coord);
+
+        // Same obstacle-stacking formula as MapLoader.BlockPosition - floor
+        // sits at y=0, and a block's pivot is centered half its own rendered
+        // height above that.
+        Vector3 floorPos = GridManager.Instance.GridToWorld(coord);
+        Renderer prefabRenderer = placeable.Prefab.GetComponentInChildren<Renderer>();
+        float height = prefabRenderer != null ? prefabRenderer.bounds.size.y : 1f;
+        Vector3 spawnPos = floorPos + Vector3.up * (height * 0.5f);
+
+        GameObject instance = Instantiate(placeable.Prefab, spawnPos, Quaternion.identity);
+        CharacterBase placedCharacter = null;
+
+        if (instance.TryGetComponent(out BombBase bomb))
+        {
+            bomb.SetOwner(this);
+            bomb.SetPower(bombPower);
+            bomb.SetCountsTowardBombLimit(false);
+
+            // A placed homing summon (e.g. Botan's SSRB) needs a chase
+            // target configured BEFORE it's spawned (see SSRBBomb.Start -
+            // it reads chaseTarget the instant Start() runs, with no null
+            // guard) - there's no caster to lock onto an enemy
+            // automatically the way the real skill does, so find one the
+            // same way BotanSkill itself would. Checked via IHomingSummon
+            // (see its own file), not a concrete SSRBBomb type check - any
+            // future character's similar summon is picked up here
+            // automatically, with nothing here to update.
+            if (instance.TryGetComponent(out IHomingSummon homingSummon))
+            {
+                Transform target = FindSandboxChaseTarget();
+                if (target == null)
+                {
+                    Debug.LogWarning($"[Sandbox] {placeable.DisplayName} needs something to chase, but nothing's placed yet (no other character, Minion, or standing target) - place one first, then place this.");
+                    Destroy(instance);
+                    return;
+                }
+                homingSummon.Configure(target, 3, 0.3f);
+            }
+        }
+        // A standing, uncontrolled "human" target (e.g. the no-skill Debug
+        // character, as opposed to the Minion-based Dummy) - its own
+        // Awake() already unconditionally added it to Player_List (every
+        // CharacterBase does), which would corrupt CheckGameOver's
+        // team-counting and the Lobby/Result scene-transition loops that
+        // assume every Player_List entry maps to a real connection. Remove
+        // it right back out - nothing else runs in between to depend on it
+        // being there. skipInputTeardown is forced true forever on it too:
+        // nobody owns it, so isLocalPlayer never becomes true and none of
+        // its own input ever gets bound, but OnDisable/OnDestroy's shared
+        // input-map teardown (see skipInputTeardown's own comment) doesn't
+        // know that - if this target is ever destroyed (Clear/replaced),
+        // that teardown would still cut off the REAL local player's input
+        // right along with it.
+        else if (instance.TryGetComponent(out placedCharacter))
+        {
+            Manager.Player_List.Remove(placedCharacter);
+            // Tracked separately so it's still a valid target for anything
+            // that only checks Player_List/Minion_List for damage (see
+            // Network_Manager.SandboxTargetCharacters' own comment).
+            Manager.SandboxTargetCharacters.Add(placedCharacter);
+            placedCharacter.skipInputTeardown = true;
+            placedCharacter.lives = 99;
+            // Inherited from the character prefab it's cloned from (~60 by
+            // default) - any single hit should give obvious feedback
+            // (reset to full instantly, see OnHealthDepleted's Sandbox
+            // branch), not get lost somewhere in a multi-hit health pool
+            // nobody can see draining.
+            placedCharacter.maxHealth = 1;
+        }
+
+        NetworkServer.Spawn(instance);
+
+        // InitialHealth() needs isServer to actually read true (set once
+        // spawned), same ordering CmdDebugSwapCharacter/OnServerSceneChanged
+        // already rely on - calling it before NetworkServer.Spawn above
+        // would silently no-op.
+        if (placedCharacter != null) placedCharacter.InitialHealth();
+    }
+
+    // Explicit "erase this cell" action (SandboxPlacementController's Clear
+    // mode) - same cleanup CmdPlaceSandboxObject already does before
+    // dropping a replacement, just without anything replacing it.
+    [Command]
+    public void CmdClearSandboxCell(Vector2Int coord)
+    {
+        if (!Manager.SandboxModeActive) return;
+        ClearSandboxCell(coord);
+    }
+
+    // Destroys whatever sandbox placement currently occupies coord. Covers
+    // three different shapes of "occupying": a GridCell-based placeable, a
+    // placed Minion (Dummy), and a placed standing-character target (e.g.
+    // "Dummy (Person)") - none of Minion/CharacterBase register as a
+    // GridCell at all (see GridManager.IsPlayerAt's own comment on
+    // characters/minions not registering as cells). Leaves Wall/Spawn/
+    // MinionSpawn alone - the map's own authored layout, never a
+    // placement's to clear.
+    void ClearSandboxCell(Vector2Int coord)
+    {
+        if (GridManager.Instance.TryGetCell(coord, out GridCell existingCell))
+        {
+            if (existingCell.type != CellType.Wall && existingCell.type != CellType.Spawn && existingCell.type != CellType.MinionSpawn)
+            {
+                NetworkServer.Destroy(existingCell.gameObject);
+            }
+        }
+
+        Minion placedMinion = Manager.Minion_List.Find(m => m != null && GridManager.Instance.WorldToGrid(m.transform.position) == coord);
+        if (placedMinion != null) NetworkServer.Destroy(placedMinion.gameObject);
+
+        CharacterBase placedTarget = Manager.SandboxTargetCharacters.Find(c => c != null && GridManager.Instance.WorldToGrid(c.transform.position) == coord);
+        if (placedTarget != null)
+        {
+            Manager.SandboxTargetCharacters.Remove(placedTarget);
+            NetworkServer.Destroy(placedTarget.gameObject);
+        }
+    }
+
+    // Sandbox testing shortcut - instantly ready, regardless of resource
+    // type (fills SP to Cost for a Cost-type skill, or clears whatever
+    // cooldown is left on a Cooldown-type one), instead of waiting out the
+    // real regen/cooldown while iterating on a test setup.
+    [Command]
+    public void CmdDebugRefillSkill()
+    {
+        if (!Manager.SandboxModeActive) return;
+        skillComponent.DebugRefill();
+    }
+
+    // Sandbox testing shortcuts - the same permanent, stacking stat changes
+    // a real BombCountItem/BombPowerItem/SpeedItem pickup grants
+    // (AddBombCount/AddBombPower/AddMoveSpeed, all [Server]-only - a UI
+    // button click only ever runs on the owning CLIENT, so each needs its
+    // own Command wrapper the same way the item pickups themselves don't,
+    // since Item.OnTriggerEnter is already [ServerCallback]).
+    [Command]
+    public void CmdDebugAddBombCount(int count)
+    {
+        if (!Manager.SandboxModeActive) return;
+        AddBombCount(count);
+    }
+    [Command]
+    public void CmdDebugAddBombPower(int power)
+    {
+        if (!Manager.SandboxModeActive) return;
+        AddBombPower(power);
+    }
+    [Command]
+    public void CmdDebugAddMoveSpeed(float amount)
+    {
+        if (!Manager.SandboxModeActive) return;
+        AddMoveSpeed(amount);
+    }
+
+    // "Full Reset" - wipes everything a test session could have left behind
+    // except the player themselves and the map, so the next test starts
+    // from a clean slate without reloading the whole scene.
+    [Command]
+    public void CmdDebugFullReset()
+    {
+        if (!Manager.SandboxModeActive) return;
+
+        // Every placed object (Destructible/Pushable/Bush/Bomb/SSRB) is a
+        // GridCell of some type - Wall/Spawn/MinionSpawn are the map's own
+        // authored layout, left untouched (same exclusion ClearSandboxCell
+        // uses for a single coord).
+        foreach (GridCell cell in GridManager.Instance.GetAllCells())
+        {
+            if (cell == null) continue;
+            if (cell.type == CellType.Wall || cell.type == CellType.Spawn || cell.type == CellType.MinionSpawn) continue;
+            NetworkServer.Destroy(cell.gameObject);
+        }
+
+        // Placed standing-character targets (e.g. "Dummy (Person)") aren't
+        // GridCell-based - see Network_Manager.SandboxTargetCharacters' own
+        // comment. ToArray() snapshots before destroying, same reasoning as
+        // GridManager.GetAllCells() - each one's own OnDestroy-adjacent
+        // teardown doesn't mutate this list, but there's no reason to rely
+        // on that holding forever.
+        foreach (CharacterBase target in Manager.SandboxTargetCharacters.ToArray())
+        {
+            if (target != null) NetworkServer.Destroy(target.gameObject);
+        }
+        Manager.SandboxTargetCharacters.Clear();
+
+        // "Only the player and the map left" also means this player's own
+        // CmdDebugAddBombCount/Power/MoveSpeed testing bumps shouldn't
+        // carry into the next test setup either - back to this
+        // character's own actual baseline (see Awake), not some shared
+        // default every character would otherwise get flattened to.
+        maxBombAmount = baseMaxBombAmount;
+        bombAmount = baseMaxBombAmount;
+        bombPower = baseBombPower;
+        moveSpeed = baseMoveSpeed;
+        TargetSyncBombAmount(connectionToClient, bombAmount, maxBombAmount);
+        TargetSyncBombPower(connectionToClient, bombPower);
+        TargetSyncMoveSpeed(connectionToClient, moveSpeed);
+    }
+
+    // Mirrors BotanSkill.FindNearestEnemyOrMinion's own nearest-enemy-or-
+    // minion search - a placed SSRB needs the same kind of target the real
+    // skill would give it.
+    Transform FindSandboxChaseTarget()
+    {
+        Transform nearest = null;
+        float nearestDistance = float.MaxValue;
+        foreach (CharacterBase candidate in Manager.Player_List)
+        {
+            if (candidate == this || candidate.isDead) continue;
+            float distance = Vector3.Distance(candidate.transform.position, transform.position);
+            if (distance < nearestDistance) { nearestDistance = distance; nearest = candidate.transform; }
+        }
+        // Sandbox's placed standing-character targets (e.g. "Dummy
+        // (Person)") are deliberately kept OUT of Player_List - see
+        // Network_Manager.SandboxTargetCharacters' own comment.
+        foreach (CharacterBase candidate in Manager.SandboxTargetCharacters)
+        {
+            if (candidate == null || candidate == this || candidate.isDead) continue;
+            float distance = Vector3.Distance(candidate.transform.position, transform.position);
+            if (distance < nearestDistance) { nearestDistance = distance; nearest = candidate.transform; }
+        }
+        foreach (Minion minion in Manager.Minion_List)
+        {
+            if (minion == null || minion.isDead) continue;
+            float distance = Vector3.Distance(minion.transform.position, transform.position);
+            if (distance < nearestDistance) { nearestDistance = distance; nearest = minion.transform; }
+        }
+        return nearest;
     }
 }
 

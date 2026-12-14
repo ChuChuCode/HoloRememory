@@ -20,6 +20,7 @@ public class GridManager : MonoBehaviour
     }
 
     [SerializeField] float cellSize = 1f;
+    public float CellSize => cellSize;
 
     Dictionary<Vector2Int, GridCell> cells = new();
 
@@ -54,6 +55,15 @@ public class GridManager : MonoBehaviour
     public bool TryGetCell(Vector2Int coord, out GridCell cell)
     {
         return cells.TryGetValue(coord, out cell);
+    }
+
+    // Snapshot copy, not the live dictionary's values - CmdDebugFullReset
+    // (Sandbox's "Full Reset" button) destroys cells while iterating this,
+    // and each one's own OnDestroy calls Unregister, which would otherwise
+    // mutate `cells` out from under a live enumerator.
+    public List<GridCell> GetAllCells()
+    {
+        return new List<GridCell>(cells.Values);
     }
 
     // Spawn/MinionSpawn/Bush markers don't block anything - only

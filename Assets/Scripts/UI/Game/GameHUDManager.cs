@@ -23,9 +23,15 @@ public class GameHUDManager : MonoBehaviour
         Network_Manager manager = Network_Manager.singleton as Network_Manager;
         if (manager == null) return;
 
+        // A per-slot "who's in team N" bar makes no sense for Sandbox's one
+        // test character - hide the whole thing instead of showing 8 empty
+        // placeholder slots.
+        bool hide = manager.SandboxModeActive;
         for (int i = 0; i < slots.Length; i++)
         {
             if (slots[i] == null) continue;
+            slots[i].gameObject.SetActive(!hide);
+            if (hide) continue;
 
             if (i < manager.Player_List.Count && manager.Player_List[i] != null)
             {

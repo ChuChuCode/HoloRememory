@@ -50,6 +50,14 @@ public class LeaveGamePanel : MonoBehaviour
     {
         if (NetworkServer.active)
         {
+            if (Manager.SandboxModeActive)
+            {
+                // Same reasoning as the Solo branch below - the sandbox has
+                // no Lobby to go back to either (see
+                // Network_Manager.StartSandbox).
+                Manager.LeaveSandbox();
+                return;
+            }
             if (Manager.SoloModeActive)
             {
                 // Solo has no Lobby to go back to (see

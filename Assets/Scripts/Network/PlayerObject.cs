@@ -90,7 +90,10 @@ public class PlayerObject : NetworkBehaviour
     // (..., KeepAuthority) keeps this object alive across that transition.
     public override void OnStopServer()
     {
-        Chat_Controller.Instance.RpcAddSystemMessage("chat_player_left", PlayerName);
+        // Sandbox never loads Lobby_Scene/a real match's chat UI, so there's
+        // no Chat_Controller instance to tell - this fired as a hard NRE on
+        // quit/disconnect from a sandbox session otherwise.
+        Chat_Controller.Instance?.RpcAddSystemMessage("chat_player_left", PlayerName);
     }
     // if is owned -> call Cmd
     public void ChangeReady(bool ready)

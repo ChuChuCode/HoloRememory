@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using Mirror;
 using HR.Object.Player;
@@ -22,11 +23,78 @@ public class PushableBlock : NetworkBehaviour
     [SerializeField] float pushMoveDuration = 0.5f;
 
     GridCell gridCell;
+    Collider blockCollider;
     bool isMoving;
+    // A Bush this block ends up sitting on top of (spawned directly onto
+    // one, or pushed there later) never shows up in a GridManager lookup
+    // at that coord any more - this block's own GridCell.OnEnable/Register
+    // already overwrote the Bush's entry there, same issue BombBase's own
+    // bushUnderneath works around. Captured in Awake() (every component's
+    // Awake on a GameObject runs before any of their OnEnable, so this
+    // still sees the Bush before GridCell's own OnEnable clobbers it) and
+    // refreshed on every successful push (see PushRoutine), so Break()
+    // below can still burn it along with this block instead of orphaning
+    // it from GridManager forever (unexplodable, since nothing is
+    // registered at that coord any more once this block is gone).
+    BushBlock bushUnderneath;
+
+    // Same "stand on it without being blocked until everyone's off, then
+    // it locks solid" mechanic as BombBase's own playersOnBomb/bombCollider
+    // (see its OnStartServer/OnTriggerEnter/OnTriggerExit) - reused here so
+    // Lamy's Yukimin Summon can land directly on top of a character
+    // standing in its target cell (see ArmInitialOverlap) instead of just
+    // skipping that cell. Does nothing for an ordinary crate, which never
+    // has its collider switched to a trigger in the first place, so
+    // OnTriggerEnter/Exit simply never fire for it.
+    readonly HashSet<NetworkIdentity> playersOnBlock = new();
 
     void Awake()
     {
         gridCell = GetComponent<GridCell>();
+        blockCollider = GetComponent<Collider>();
+        RefreshBushUnderneath();
+    }
+
+    void RefreshBushUnderneath()
+    {
+        Vector2Int coord = GridManager.Instance.WorldToGrid(transform.position);
+        bushUnderneath = GridManager.Instance.TryGetCell(coord, out GridCell existingCell) && existingCell.type == CellType.Bush
+            ? existingCell.GetComponent<BushBlock>()
+            : null;
+    }
+
+    // Called right after spawning this block on a cell a character already
+    // happens to be standing in (LamySkill.SpawnYukimin) - lets that
+    // character (and anyone else briefly overlapping) walk back out freely;
+    // the moment the last one steps off, the collider locks solid like any
+    // other pushable block, including against them trying to walk back in.
+    [Server]
+    public void ArmInitialOverlap()
+    {
+        blockCollider.isTrigger = true;
+    }
+
+    [ServerCallback]
+    void OnTriggerEnter(Collider other)
+    {
+        var netId = other.GetComponentInParent<NetworkIdentity>();
+        if (netId == null) return;
+
+        playersOnBlock.Add(netId);
+    }
+
+    [ServerCallback]
+    void OnTriggerExit(Collider other)
+    {
+        var netId = other.GetComponentInParent<NetworkIdentity>();
+        if (netId == null) return;
+
+        playersOnBlock.Remove(netId);
+
+        if (playersOnBlock.Count == 0)
+        {
+            blockCollider.isTrigger = false;
+        }
     }
 
     // Re-validates everything itself (CmdTryPushBlock already checked once,
@@ -34,6 +102,26 @@ public class PushableBlock : NetworkBehaviour
     // re-checked here since the caller already confirmed this block is the
     // one sitting at pusher's facing cell; occupancy of the destination is
     // the one thing that can still have changed since.
+    // Called by BombBase.SideExoplosion - a Pushable crate still blocks a
+    // blast from reaching further (same as a Wall), but breaks instead of
+    // just stopping it there (CellType.Pushable's own comment is stale on
+    // this point now).
+    [Server]
+    public void Break()
+    {
+        // A stacked Yukimin (see LamySkill.SpawnYukimin/BlockStackHolder)
+        // rides this block instead of going down with it - hand off before
+        // destroying so it drops to floor level and becomes a normal,
+        // independent pushable block in this one's place.
+        BlockStackHolder stack = GetComponent<BlockStackHolder>();
+        if (stack != null && stack.Passenger != null)
+        {
+            stack.Passenger.PromoteToGround(gridCell.Coord);
+        }
+        if (bushUnderneath != null) bushUnderneath.Break();
+        NetworkServer.Destroy(gameObject);
+    }
+
     [Server]
     public bool TryPush(Vector2Int direction, CharacterBase pusher)
     {
@@ -97,6 +185,10 @@ public class PushableBlock : NetworkBehaviour
         // character needs to stay fully blocked from the vacated origin
         // cell until the slide is actually done.
         GridManager.Instance.Unregister(origin, gridCell);
+        // Before Register below overwrites whatever's there now - same
+        // capture Awake() does, re-run here since a push can land this
+        // block on a Bush (or off one) just as easily as spawning can.
+        RefreshBushUnderneath();
         gridCell.UpdateCoord(destination);
         GridManager.Instance.Register(destination, gridCell);
 
