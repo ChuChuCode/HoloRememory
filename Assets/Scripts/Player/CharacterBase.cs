@@ -215,11 +215,133 @@ public abstract class CharacterBase: Health
         isHastedByDice = false;
         diceHasteRoutine = null;
     }
+    // Chihaya's "Brake Failure": a forced-forward charge, steerable (facingDir
+    // still responds to input in CharacterMove below, same as always) but
+    // never stops on its own - only CheckRunawayCharge's own lookahead below
+    // ends it, on hitting anything solid or another character. Movement in
+    // this class is already entirely client-authoritative (FixedUpdate only
+    // ever runs for isLocalPlayer), so the owning client is the one that
+    // notices it's about to hit something and reports that back to the
+    // server via CmdEndRunawayCharge - same "detect locally, ask the server
+    // to act" shape CheckPushableBlock below already uses for pushing.
+    [SyncVar(hook = nameof(OnRunawayChargeChanged))] bool isOnRunawayCharge;
+    public bool IsOnRunawayCharge => isOnRunawayCharge;
+    // Set right before isOnRunawayCharge flips true - Mirror applies all of
+    // a NetworkBehaviour's pending SyncVar changes before firing any of
+    // their hooks, so this is already correct by the time
+    // OnRunawayChargeChanged runs on a remote peer and builds the visual.
+    [SyncVar] Color runawayChargeVisualColor = Color.white;
+    [SerializeField] float runawayChargeSpeedMultiplier = 1.8f;
+    // Kicks moveVector onto facingDir the instant the charge starts, rather
+    // than waiting for the player's next direction input - standing
+    // perfectly still when the skill fires should still send it rolling,
+    // not sit frozen until a fresh key press. Ending snaps it back to zero;
+    // if a direction is still actually held, the input system's own
+    // .performed re-fires and restores it almost immediately. The visual
+    // half runs for every peer (not just isLocalPlayer) - same "everyone
+    // should see this" spirit as the item-mount visual (RpcShowMountVisual)
+    // a bit further down, just driven off this SyncVar's own hook instead
+    // of a separate Rpc, since both ends (start here, end from
+    // CmdEndRunawayCharge below OR anything else that calls
+    // EndRunawayCharge) already flow through this one flag either way.
+    void OnRunawayChargeChanged(bool oldValue, bool newValue)
+    {
+        if (isLocalPlayer) moveVector = newValue ? new Vector2(facingDir.x, facingDir.y) : Vector2.zero;
+        if (newValue) ShowRunawayChargeVisual();
+        else HideRunawayChargeVisual();
+    }
+    [Server]
+    public void BeginRunawayCharge(Color visualColor)
+    {
+        runawayChargeVisualColor = visualColor;
+        isOnRunawayCharge = true;
+        TargetApplyRunawayChargeStagger(connectionToClient);
+    }
+    [Server]
+    public void EndRunawayCharge()
+    {
+        isOnRunawayCharge = false;
+        TargetApplyRunawayChargeStagger(connectionToClient);
+        // Getting knocked off is never an instant death just because
+        // HealthDamage's own isOnRunawayCharge absorb-hit branch no longer
+        // applies the instant this flips off - same brief grace a Mount's
+        // Dismount always grants regardless of cause, and specifically what
+        // lets ramming into and detonating a bomb (CmdEndRunawayCharge
+        // below) be survivable instead of a guaranteed self-kill the moment
+        // she lands right next to her own blast.
+        RestartBombImmune(mountStaggerDuration);
+    }
+    // Same stagger-lock-then-hop as Mount's own TargetApplyMount - without
+    // it, OnRunawayChargeChanged's instant moveVector snap (onto facingDir
+    // when starting, back to zero when ending) let the charge begin/end
+    // mid-stride with zero felt transition, as if nothing had happened.
+    // endYOffset 0 (not +/-mountRideHeight) since the car doesn't actually
+    // raise this character's own root the way sitting on a Mount does -
+    // same "hop in place" as Korone's Jump/Watame's Bomb Push.
+    [TargetRpc]
+    void TargetApplyRunawayChargeStagger(NetworkConnection target)
+    {
+        StartCoroutine(MountStaggerLockRoutine(mountStaggerDuration, 0f));
+    }
+    [Command]
+    void CmdEndRunawayCharge(Vector2Int hitCoord)
+    {
+        // Ramming it at full speed sets it off right there instead of just
+        // bumping to a stop in front of it like any other obstacle - fits a
+        // "brakes don't work" reckless-driving skill. Not a free, harmless
+        // detonation though: EndRunawayCharge below only grants the normal
+        // post-dismount immunity window (mountStaggerDuration), the same
+        // brief grace getting knocked off any other way already gets - once
+        // that expires, sitting in your own blast still hurts like anyone
+        // else's bomb would.
+        if (GridManager.Instance.TryGetCell(hitCoord, out GridCell cell) && cell.type == CellType.Bomb)
+        {
+            BombBase bomb = cell.GetComponent<BombBase>();
+            if (bomb != null) bomb.SpawnExplosion();
+        }
+        EndRunawayCharge();
+    }
+    GameObject runawayChargeVisualInstance;
+    // Placeholder only, same spirit as RpcShowMountVisual - a plain tinted
+    // box standing in for a real car model/animation. No collider: this is
+    // purely cosmetic and must never itself block/trigger anything, the
+    // Rigidbody on this same root already handles all of that.
+    void ShowRunawayChargeVisual()
+    {
+        if (runawayChargeVisualInstance != null) Destroy(runawayChargeVisualInstance);
+        runawayChargeVisualInstance = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        Destroy(runawayChargeVisualInstance.GetComponent<Collider>());
+        runawayChargeVisualInstance.transform.SetParent(transform, false);
+        runawayChargeVisualInstance.transform.localPosition = new Vector3(0f, 0.3f, 0f);
+        runawayChargeVisualInstance.transform.localScale = new Vector3(1.2f, 0.5f, 1.8f);
+        ProceduralShapes.ApplyColor(runawayChargeVisualInstance.GetComponent<Renderer>(), runawayChargeVisualColor);
+    }
+    void HideRunawayChargeVisual()
+    {
+        if (runawayChargeVisualInstance != null) Destroy(runawayChargeVisualInstance);
+        runawayChargeVisualInstance = null;
+    }
+    // One cell ahead in facingDir, same spot CheckPushableBlock below already
+    // looks at while moving - IsOccupied+IsPlayerAt together is the same
+    // "combine both checks yourself" idiom WatameSkill's Bomb Push uses, since
+    // neither call alone catches both a real obstacle and a standing
+    // character. Bush is deliberately not a stopping condition - IsOccupied
+    // already excludes it (see GridManager.IsOccupied's own comment), the
+    // same as every other skill that walks the grid.
+    void CheckRunawayCharge()
+    {
+        if (!isOnRunawayCharge) return;
+        Vector2Int next = GridManager.Instance.WorldToGrid(transform.position) + facingDir;
+        if (GridManager.Instance.IsOccupied(next) || GridManager.Instance.IsPlayerAt(next))
+        {
+            CmdEndRunawayCharge(next);
+        }
+    }
     // What FixedUpdate actually drives movement with - moveSpeed alone
     // doesn't reflect a mount's speed bonus/penalty or standing in lava, so
     // anything displaying "current speed" (LocalPlayerHUD) should read
     // this, not moveSpeed.
-    public float EffectiveMoveSpeed => Mathf.Max(0f, (moveSpeed + mountSpeedModifier) * (isSlowedByLava ? lavaSlowMultiplier : 1f) * (isSlowedByHammer ? hammerSlowMultiplier : 1f) * (isHastedByDice ? diceHasteMultiplier : 1f));
+    public float EffectiveMoveSpeed => Mathf.Max(0f, (moveSpeed + mountSpeedModifier) * (isSlowedByLava ? lavaSlowMultiplier : 1f) * (isSlowedByHammer ? hammerSlowMultiplier : 1f) * (isHastedByDice ? diceHasteMultiplier : 1f) * (isOnRunawayCharge ? runawayChargeSpeedMultiplier : 1f));
     // A hammer hit's only entry point - server-side. A mounted target just
     // loses the mount (same stagger-hop a bomb hit already causes via
     // HealthDamage/Dismount) and isn't also slowed; an unmounted one is
@@ -477,6 +599,18 @@ public abstract class CharacterBase: Health
     public override bool HealthDamage(int damage)
     {
         if (isBombImmune) return false;
+        // Same absorb-the-hit-instead-of-the-driver idiom as a Mount above -
+        // a bomb catching the car ends the charge (the driver jumps clear)
+        // rather than reaching health/lives at all. EndRunawayCharge below
+        // already grants the same post-dismount immunity window a Mount's
+        // Dismount gets, so landing in a second, still-lingering blast tile
+        // doesn't immediately re-hit the now on-foot character before
+        // they've actually cleared it.
+        if (isOnRunawayCharge)
+        {
+            EndRunawayCharge();
+            return false;
+        }
         if (currentMount != null)
         {
             Dismount();
@@ -807,7 +941,10 @@ public abstract class CharacterBase: Health
     [SyncVar] public bool TutorialPickedUpItem;
     protected void OnMovementCancelled(CallbackContext callback)
     {
-        moveVector = Vector2.zero;
+        // Can't stop, only steer - releasing input mid-charge keeps carrying
+        // it forward in whatever direction it's still facing instead of
+        // actually stopping (see isOnRunawayCharge's own comment).
+        moveVector = isOnRunawayCharge ? new Vector2(facingDir.x, facingDir.y) : Vector2.zero;
     }
     // Named (not inline lambda) so OnDestroy can unsubscribe the exact same
     // delegate - an inline lambda can never be removed with -=, it creates a
@@ -868,6 +1005,7 @@ public abstract class CharacterBase: Health
         rd.velocity = new Vector3(moveVector.x, 0, moveVector.y) * EffectiveMoveSpeed;
 
         CheckPushableBlock();
+        CheckRunawayCharge();
     }
     // Client-side "when should I actually ask the server to push" timer -
     // the server (CmdTryPushBlock/PushableBlock.TryPush) re-validates

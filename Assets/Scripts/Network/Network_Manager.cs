@@ -105,7 +105,8 @@ public class Network_Manager : NetworkManager
     // CharacterBase.CmdPlaceSandboxObject's own comment on why), which
     // would otherwise make them invisible to anything that only checks
     // Player_List/Minion_List for a valid damage target (ExplosionSegment,
-    // NoelSkill, BotanSkill, FallingBlock - all extended to check this too).
+    // NoelSkill, BotanSkill, FallingBlock, GridManager.IsPlayerAt - all
+    // extended to check this too).
     public List<CharacterBase> SandboxTargetCharacters = new List<CharacterBase>();
     // Set by StartSandbox() - deliberately its own flag, NOT SoloModeActive,
     // so none of Solo's win-condition/tutorial-event logic (CheckSoloWin,

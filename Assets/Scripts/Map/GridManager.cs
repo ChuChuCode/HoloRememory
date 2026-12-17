@@ -96,6 +96,18 @@ public class GridManager : MonoBehaviour
             if (player.isDead) continue;
             if (WorldToGrid(player.transform.position) == coord) return true;
         }
+        // Sandbox dummy targets are deliberately kept out of Player_List
+        // (see Network_Manager.SandboxTargetCharacters' own comment) - every
+        // other caller that treats a standing character as something to hit
+        // or stop on (ExplosionSegment, NoelSkill, BotanSkill, FallingBlock)
+        // already checks this too, so this was the one gap left (surfaced by
+        // CharacterBase.CheckRunawayCharge passing right through a
+        // solo-tested Sandbox dummy).
+        foreach (CharacterBase target in manager.SandboxTargetCharacters)
+        {
+            if (target == null || target.isDead) continue;
+            if (WorldToGrid(target.transform.position) == coord) return true;
+        }
         return false;
     }
 
