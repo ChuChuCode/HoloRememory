@@ -10,13 +10,8 @@ public enum LevelEventTrigger
     // Network_Manager.IsEventTriggered for the exact calc).
     TimeElapsed,
     // Tutorial-style triggers - fire once the solo player has performed the
-    // named action at least once (CharacterBase.TutorialMovedUp/Down/Left/
-    // Right/PlacedBomb, CharacterSkillBase.TutorialUsedSkill). TriggerValue
-    // is unused for these.
-    MovedUp,
-    MovedDown,
-    MovedLeft,
-    MovedRight,
+    // named action at least once (CharacterBase.TutorialPlacedBomb,
+    // CharacterSkillBase.TutorialUsedSkill). TriggerValue is unused for these.
     PlacedBomb,
     UsedSkill,
     PickedUpItem,

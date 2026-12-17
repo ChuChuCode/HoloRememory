@@ -19,6 +19,23 @@ public class ExplosionSegment : NetworkBehaviour
     Vector2Int cell;
     bool isHitting;
 
+    // The placing bomb's owner - kept by reference (not just team id) so the
+    // team-equality check below can explicitly exclude the owner from their
+    // OWN exclusion: the owner trivially shares "their own team" with
+    // themselves, so comparing team id alone made every bomb silently
+    // immune to its own placer. In FFA every
+    // character has a unique TeamID (see Chat_Controller's own comment on
+    // this), so ownerTeamId never matches anyone but a real teammate in an
+    // actual team mode. No owner (e.g. a neutral/environmental bomb) just
+    // never matches either.
+    CharacterBase ownerCharacter;
+    int? ownerTeamId;
+    public void SetOwnerTeam(CharacterBase owner)
+    {
+        ownerCharacter = owner;
+        ownerTeamId = owner.TeamID;
+    }
+
     public override void OnStartServer()
     {
         col = GetComponent<Collider>();
@@ -42,6 +59,7 @@ public class ExplosionSegment : NetworkBehaviour
         foreach (CharacterBase character in manager.Player_List)
         {
             if (character.isDead || hitTargets.Contains(character)) continue;
+            if (ownerTeamId.HasValue && character != ownerCharacter && character.TeamID == ownerTeamId.Value) continue;
             if (GridManager.Instance.WorldToGrid(character.transform.position) != cell) continue;
             hitTargets.Add(character);
             character.HealthDamage(damage);
@@ -53,6 +71,7 @@ public class ExplosionSegment : NetworkBehaviour
         foreach (CharacterBase character in manager.SandboxTargetCharacters)
         {
             if (character == null || character.isDead || hitTargets.Contains(character)) continue;
+            if (ownerTeamId.HasValue && character != ownerCharacter && character.TeamID == ownerTeamId.Value) continue;
             if (GridManager.Instance.WorldToGrid(character.transform.position) != cell) continue;
             hitTargets.Add(character);
             character.HealthDamage(damage);

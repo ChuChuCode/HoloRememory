@@ -24,7 +24,7 @@ public class SkillData : ScriptableObject
     [TextArea]
     [Tooltip("Shown on the local player's skill HUD - what the skill actually does.")]
     public string Description;
-    [Tooltip("How this skill is gated - SkillPoint (spends/regenerates SP, the fields below) or Cooldown (CooldownSeconds only, no SP at all).")]
+    [Tooltip("How this skill is gated - SkillPoint (spends/regenerates SP, the fields below) or Cooldown (Cost doubles as the cooldown in seconds, no SP at all).")]
     public SkillResourceType ResourceType = SkillResourceType.SkillPoint;
     [Tooltip("SkillPoint only. Bar size, in SP units (displayed as current/MaxEnergy, e.g. 10/10). Same bar for every character - only Cost below actually differs per skill.")]
     public float MaxEnergy = 10f;

@@ -486,6 +486,12 @@ public class BombBase : NetworkBehaviour
     protected void SpawnExplosionSegment(Vector2Int coord)
     {
         GameObject explosion = Instantiate(ExplosionPrefab, GridManager.Instance.GridToWorld(coord), Quaternion.identity);
+        ExplosionSegment segment = explosion.GetComponent<ExplosionSegment>();
+        // Same-team friendly fire immunity, for every bomb, not just Bae's -
+        // in FFA every character already has a unique TeamID (see
+        // ExplosionSegment's own comment), so this only ever does anything
+        // in an actual team mode.
+        if (Owned != null) segment.SetOwnerTeam(Owned);
         NetworkServer.Spawn(explosion);
 
         if (leavesLingeringFire && LingeringFirePrefab != null)

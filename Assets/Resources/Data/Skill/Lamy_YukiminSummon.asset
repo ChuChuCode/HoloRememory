@@ -17,7 +17,7 @@ MonoBehaviour:
   Description: 
   ResourceType: 1
   MaxEnergy: 10
-  Cost: 5
+  Cost: 15
   RegenAmount: 1
   RegenInterval: 3
   WindUpTime: 0

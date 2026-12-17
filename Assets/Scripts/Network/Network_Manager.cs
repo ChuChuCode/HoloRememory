@@ -918,8 +918,7 @@ public class Network_Manager : NetworkManager
         }
     }
     // Solo Mode has exactly one playable character - the tutorial-trigger
-    // flags (TutorialMovedUp/Down/Left/Right/PlacedBomb/UsedSkill) always
-    // belong to this one.
+    // flags (TutorialPlacedBomb/UsedSkill) always belong to this one.
     CharacterBase SoloCharacter => Player_List.Count > 0 ? Player_List[0] : null;
     bool IsEventTriggered(LevelEvent ev)
     {
@@ -932,14 +931,6 @@ public class Network_Manager : NetworkManager
                 // LocalPlayerInfo.GetRemaining() uses for the HUD timer.
                 if (GameSettings.Instance == null) return false;
                 return (NetworkTime.time - GameSettings.Instance.matchCountdownEndTime) >= ev.TriggerValue;
-            case LevelEventTrigger.MovedUp:
-                return SoloCharacter != null && SoloCharacter.TutorialMovedUp;
-            case LevelEventTrigger.MovedDown:
-                return SoloCharacter != null && SoloCharacter.TutorialMovedDown;
-            case LevelEventTrigger.MovedLeft:
-                return SoloCharacter != null && SoloCharacter.TutorialMovedLeft;
-            case LevelEventTrigger.MovedRight:
-                return SoloCharacter != null && SoloCharacter.TutorialMovedRight;
             case LevelEventTrigger.PlacedBomb:
                 return SoloCharacter != null && SoloCharacter.TutorialPlacedBomb;
             case LevelEventTrigger.UsedSkill:

@@ -1,6 +1,7 @@
 using UnityEngine;
 using Mirror;
 using HR.Map;
+using HR.Object.Skill;
 
 namespace HR.Object.Player{
 // Yukimin Summon: places one pushable "yukimin" mascot in each of the 4
@@ -33,7 +34,17 @@ public class LamySkill : CharacterSkillBase
 
             if (GridManager.Instance.IsOccupied(coord))
             {
-                if (TryStackOnExisting(coord)) placedAny = true;
+                if (TryEatBomb(coord))
+                {
+                    // Bomb's gone now - lands directly on the clear ground,
+                    // same as an unoccupied cell, not stacked on anything.
+                    SpawnYukimin(coord, GridManager.Instance.IsPlayerAt(coord));
+                    placedAny = true;
+                }
+                else if (TryStackOnExisting(coord))
+                {
+                    placedAny = true;
+                }
                 continue;
             }
 
@@ -68,16 +79,30 @@ public class LamySkill : CharacterSkillBase
         if (landingOnPlayer) instance.GetComponent<PushableBlock>().ArmInitialOverlap();
     }
 
+    // A live Bomb isn't a real obstacle worth riding on or stacking against -
+    // it's about to detonate on its own timer regardless - so Yukimin just
+    // eats it instead: Defuse() removes it cleanly (refunding the owner's
+    // bomb count same as a normal detonation would, no explosion) and the
+    // caller lands a plain, non-stacked Yukimin directly on the now-clear
+    // ground.
+    bool TryEatBomb(Vector2Int coord)
+    {
+        if (!GridManager.Instance.TryGetCell(coord, out GridCell existingCell)) return false;
+        if (existingCell.type != CellType.Bomb) return false;
+
+        BombBase bomb = existingCell.GetComponent<BombBase>();
+        if (bomb != null) bomb.Defuse();
+        return true;
+    }
+
     // Already-occupied target cell - stack a Yukimin directly on top of
     // whatever's there (Wall/Destructible/Pushable) instead of skipping
-    // this direction, per the user's design. Skipped (old behavior) for a
-    // live Bomb cell (about to detonate on its own timer, not a real
-    // obstacle worth stacking on) and for a cell that already has a
-    // Yukimin riding it (no multi-level towers).
+    // this direction, per the user's design. Skipped for a cell that
+    // already has a Yukimin riding it (no multi-level towers) - a Bomb cell
+    // never reaches here at all, see TryEatBomb above.
     bool TryStackOnExisting(Vector2Int coord)
     {
         if (!GridManager.Instance.TryGetCell(coord, out GridCell existingCell)) return false;
-        if (existingCell.type == CellType.Bomb) return false;
 
         // One passenger slot per coordinate, Wall included (its own
         // BlockStackHolder just never gets handed off via Break() - see
