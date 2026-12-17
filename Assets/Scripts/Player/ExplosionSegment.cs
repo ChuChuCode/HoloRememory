@@ -19,11 +19,21 @@ public class ExplosionSegment : NetworkBehaviour
     Vector2Int cell;
     bool isHitting;
 
+    // Set by the bomb that spawned this segment (see BombBase.SpawnExplosionSegment) -
+    // one character this particular blast tile never damages. Not synced,
+    // since hit detection only ever runs server-side (see Update below).
+    CharacterBase immuneCharacter;
+    public void SetImmuneCharacter(CharacterBase character)
+    {
+        immuneCharacter = character;
+    }
+
     // The placing bomb's owner - kept by reference (not just team id) so the
     // team-equality check below can explicitly exclude the owner from their
     // OWN exclusion: the owner trivially shares "their own team" with
     // themselves, so comparing team id alone made every bomb silently
-    // immune to its own placer. In FFA every
+    // immune to its own placer (self-damage should still happen unless the
+    // bomb explicitly opted in via SetImmuneCharacter). In FFA every
     // character has a unique TeamID (see Chat_Controller's own comment on
     // this), so ownerTeamId never matches anyone but a real teammate in an
     // actual team mode. No owner (e.g. a neutral/environmental bomb) just
@@ -58,7 +68,7 @@ public class ExplosionSegment : NetworkBehaviour
 
         foreach (CharacterBase character in manager.Player_List)
         {
-            if (character.isDead || hitTargets.Contains(character)) continue;
+            if (character.isDead || hitTargets.Contains(character) || character == immuneCharacter) continue;
             if (ownerTeamId.HasValue && character != ownerCharacter && character.TeamID == ownerTeamId.Value) continue;
             if (GridManager.Instance.WorldToGrid(character.transform.position) != cell) continue;
             hitTargets.Add(character);
@@ -70,7 +80,7 @@ public class ExplosionSegment : NetworkBehaviour
         // Network_Manager.SandboxTargetCharacters' own comment.
         foreach (CharacterBase character in manager.SandboxTargetCharacters)
         {
-            if (character == null || character.isDead || hitTargets.Contains(character)) continue;
+            if (character == null || character.isDead || hitTargets.Contains(character) || character == immuneCharacter) continue;
             if (ownerTeamId.HasValue && character != ownerCharacter && character.TeamID == ownerTeamId.Value) continue;
             if (GridManager.Instance.WorldToGrid(character.transform.position) != cell) continue;
             hitTargets.Add(character);

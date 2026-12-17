@@ -192,11 +192,34 @@ public abstract class CharacterBase: Health
     [SyncVar] bool isSlowedByHammer;
     [SerializeField] float hammerSlowMultiplier = 0.5f;
     Coroutine hammerSlowRoutine;
+    // Bae's "Absolute Chaos" dice-roll result: same one-shot timed-buff
+    // shape as isSlowedByHammer above, just a multiplier greater than 1
+    // instead of less - stacks with a slow multiplicatively rather than
+    // cancelling it outright (e.g. a 0.5x slow and a 1.5x haste together
+    // nets 0.75x, not 1x) - discussed with user, kept this way to reuse the
+    // existing multiplier chain instead of reworking lava/hammer's own
+    // tuned values into an additive system just for this.
+    [SyncVar] bool isHastedByDice;
+    [SerializeField] float diceHasteMultiplier = 1.5f;
+    Coroutine diceHasteRoutine;
+    [Server]
+    public void ApplyDiceHaste(float duration)
+    {
+        if (diceHasteRoutine != null) StopCoroutine(diceHasteRoutine);
+        diceHasteRoutine = StartCoroutine(DiceHasteRoutine(duration));
+    }
+    IEnumerator DiceHasteRoutine(float duration)
+    {
+        isHastedByDice = true;
+        yield return new WaitForSeconds(duration);
+        isHastedByDice = false;
+        diceHasteRoutine = null;
+    }
     // What FixedUpdate actually drives movement with - moveSpeed alone
     // doesn't reflect a mount's speed bonus/penalty or standing in lava, so
     // anything displaying "current speed" (LocalPlayerHUD) should read
     // this, not moveSpeed.
-    public float EffectiveMoveSpeed => Mathf.Max(0f, (moveSpeed + mountSpeedModifier) * (isSlowedByLava ? lavaSlowMultiplier : 1f) * (isSlowedByHammer ? hammerSlowMultiplier : 1f));
+    public float EffectiveMoveSpeed => Mathf.Max(0f, (moveSpeed + mountSpeedModifier) * (isSlowedByLava ? lavaSlowMultiplier : 1f) * (isSlowedByHammer ? hammerSlowMultiplier : 1f) * (isHastedByDice ? diceHasteMultiplier : 1f));
     // A hammer hit's only entry point - server-side. A mounted target just
     // loses the mount (same stagger-hop a bomb hit already causes via
     // HealthDamage/Dismount) and isn't also slowed; an unmounted one is

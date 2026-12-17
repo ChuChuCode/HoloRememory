@@ -53,6 +53,20 @@ public class BombBase : NetworkBehaviour
         countsTowardBombLimit = value;
     }
 
+    // One character this specific bomb's own blast won't hurt (e.g. Bae's
+    // Dice Bomb shouldn't punish the caster for the free bomb they just
+    // rolled) - passed down to every ExplosionSegment THIS bomb spawns.
+    // Deliberately per-instance, not inherited: if this blast chain-reacts
+    // into a different bomb (see SideExoplosion's CellType.Bomb case), that
+    // bomb's own SpawnExplosion() runs with its own (usually unset)
+    // immunity, so the chain still hurts the immune character same as
+    // anyone else.
+    protected CharacterBase blastImmuneCharacter;
+    public void SetBlastImmuneCharacter(CharacterBase character)
+    {
+        blastImmuneCharacter = character;
+    }
+
     HashSet<NetworkIdentity> playersOnBomb = new();
     // Cached so anything that moves this bomb after it's placed (Watame's
     // Bomb Push, SSRB's own chase hops) can re-register it without a
@@ -487,6 +501,7 @@ public class BombBase : NetworkBehaviour
     {
         GameObject explosion = Instantiate(ExplosionPrefab, GridManager.Instance.GridToWorld(coord), Quaternion.identity);
         ExplosionSegment segment = explosion.GetComponent<ExplosionSegment>();
+        if (blastImmuneCharacter != null) segment.SetImmuneCharacter(blastImmuneCharacter);
         // Same-team friendly fire immunity, for every bomb, not just Bae's -
         // in FFA every character already has a unique TeamID (see
         // ExplosionSegment's own comment), so this only ever does anything
