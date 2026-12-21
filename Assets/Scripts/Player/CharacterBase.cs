@@ -493,25 +493,19 @@ public abstract class CharacterBase: Health, IBushHideable, IBushTeamOwned
     // False again the instant it stops even though activeHeadBomb itself
     // stays set until the explosion - see ReleaseHeadBombLock below.
     bool IsPilotingHeadBomb => activeHeadBomb != null && !activeHeadBomb.HasStopped;
+    [Tooltip("Ollie-only: every Renderer that's part of her head/face (the head mesh AND the separate expression/face mesh are apparently two different renderers, not one - picking a single one by vertical bounds position guessed wrong twice in a row, so this is assigned by hand instead of detected automatically). Open Ollie's prefab, expand her model, click through the renderers under it, and drag each head/face one in here. Left empty for every other character - isHeadHidden is only ever set by Ollie's own Head Bomb skill anyway.")]
+    [SerializeField] Renderer[] headRenderers;
     // Synced to every peer (not just the owner) - everyone watching should
     // see her head actually missing while it's out, the same "everyone sees
     // this" spirit as isMoaiForm's own visual hook.
     [SyncVar(hook = nameof(OnHeadHiddenChanged))] bool isHeadHidden;
     void OnHeadHiddenChanged(bool oldValue, bool newValue)
     {
-        // Named-child hiding (SetNamedChildrenVisible) only ever worked
-        // against the old procedural placeholder (separate "Cube"-named
-        // GameObjects, each with their own Renderer) - Ollie's real rigged
-        // model (base model no outline.fbx) has just 2 renderers total, both
-        // merged skinned meshes with no isolated head submesh, so that call
-        // was silently a no-op and her whole body stayed visible (looked
-        // like a duplicate body) the entire time Head Bomb was out. Hiding
-        // the same bodyRenderers Moai Form/bush-hiding already use at least
-        // makes her actual body disappear while the bomb is out, even
-        // though the flying object itself still shows her whole model
-        // rather than just a head (no separate head geometry exists yet to
-        // show in isolation - a real visual fix needs that art).
-        SetBodyRenderersVisible(!newValue);
+        if (headRenderers == null) return;
+        foreach (Renderer renderer in headRenderers)
+        {
+            if (renderer != null) renderer.enabled = !newValue;
+        }
     }
     [Server]
     public void BeginHeadBomb(GameObject headBombPrefab, float fuseDelay)

@@ -170,6 +170,30 @@ public static class ProceduralShapes
         return root.transform;
     }
 
+    // Toggles the Renderer on every descendant of `root` whose name exactly
+    // matches one of `names` - a leftover from when this model's head/face
+    // was assumed to live on its own named sub-objects. It doesn't: the FBX
+    // source still has separate "Cube"/"Cube.001"/"Cube.002-004" mesh nodes,
+    // but Unity's rig import bakes them down into just 2 SkinnedMeshRenderers
+    // grouped by material, each one a merged GameObject with no surviving
+    // per-cube Transform to find by name - so this is always a no-op against
+    // the real model. Kept (rather than deleted) only in case a future model
+    // import ever does preserve separate named nodes again.
+    public static void SetNamedChildrenVisible(Transform root, string[] names, bool visible)
+    {
+        foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+        {
+            for (int i = 0; i < names.Length; i++)
+            {
+                if (t.name != names[i]) continue;
+                Renderer renderer = t.GetComponent<Renderer>();
+                if (renderer != null) renderer.enabled = visible;
+                break;
+            }
+        }
+    }
+
+
     public static void ApplyColor(Renderer renderer, Color color)
     {
         // This project runs URP (Packages/manifest.json), not Built-in RP -

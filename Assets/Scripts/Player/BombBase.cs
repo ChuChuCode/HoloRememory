@@ -2,11 +2,12 @@ using UnityEngine;
 using Mirror;
 using HR.Object.Player;
 using HR.Map;
+using HR.Network;
 using System.Collections;
 using System.Collections.Generic;
 
 namespace HR.Object.Skill{
-public class BombBase : NetworkBehaviour
+public class BombBase : NetworkBehaviour, IBushHideable, IBushTeamOwned
 {
     [SerializeField] protected CharacterBase Owned;
     // Read-only access for skills that aren't themselves a BombBase (e.g.
@@ -67,6 +68,14 @@ public class BombBase : NetworkBehaviour
         blastImmuneCharacter = character;
     }
 
+    // Deliberately skips the occupant tracking below entirely while true -
+    // set by OllieHeadBomb while it's still actively flying (continuous
+    // Rigidbody movement over/through characters, not a stationary placed
+    // bomb), so passing over someone mid-flight can never flip this bomb's
+    // own collider solid out from under it. False (tracked normally) for
+    // every other kind of bomb, and for OllieHeadBomb too once it actually
+    // comes to rest - see OllieHeadBomb.OnStartServer/CmdStopAndArm.
+    protected bool suppressOccupantTracking = false;
     HashSet<NetworkIdentity> playersOnBomb = new();
     // Cached so anything that moves this bomb after it's placed (Watame's
     // Bomb Push, SSRB's own chase hops) can re-register it without a
@@ -138,19 +147,28 @@ public class BombBase : NetworkBehaviour
     [ServerCallback]
     void OnTriggerEnter(Collider other)
     {
-        var netId = other.GetComponentInParent<NetworkIdentity>();
-        if (netId == null) return;
+        if (suppressOccupantTracking) return;
+        // CharacterBase specifically, not just any NetworkIdentity - a Bush
+        // or SmokeField tile overlapping this bomb is also a
+        // NetworkBehaviour (has a NetworkIdentity) and, as of this session,
+        // also carries its own Rigidbody for trigger detection, so it would
+        // otherwise get mistaken for "a player standing on me" too, and
+        // since it never moves off its own tile again, this bomb's
+        // playersOnBomb count would never be able to reach 0.
+        CharacterBase character = other.GetComponentInParent<CharacterBase>();
+        if (character == null) return;
 
-        playersOnBomb.Add(netId);
+        playersOnBomb.Add(character.netIdentity);
     }
 
     [ServerCallback]
     void OnTriggerExit(Collider other)
     {
-        var netId = other.GetComponentInParent<NetworkIdentity>();
-        if (netId == null) return;
+        if (suppressOccupantTracking) return;
+        CharacterBase character = other.GetComponentInParent<CharacterBase>();
+        if (character == null) return;
 
-        playersOnBomb.Remove(netId);
+        playersOnBomb.Remove(character.netIdentity);
 
         // ⭐ 只有「最後一個人離開」才變成牆
         if (playersOnBomb.Count == 0)
@@ -161,6 +179,31 @@ public class BombBase : NetworkBehaviour
     public void SetOwner(CharacterBase owner)
     {
         Owned = owner;
+    }
+    // IBushTeamOwned - lets BushBlock's occupantTeamIds track a hidden bomb
+    // the same way it already tracks a hidden character.
+    public int BushTeamID => Owned != null ? Owned.TeamID : -1;
+
+    // Same team-relative concealment as CharacterBase.SetHiddenInBush - the
+    // owner's own team still sees this bomb (e.g. Botan's SSRB, chasing an
+    // enemy through a Bush/Smoke Field), every other team's clients just
+    // disable the renderers outright.
+    [SyncVar(hook = nameof(OnHiddenInBushChanged))] bool isHiddenInBush;
+    [Server]
+    public void SetHiddenInBush(bool hidden)
+    {
+        isHiddenInBush = hidden;
+    }
+    void OnHiddenInBushChanged(bool _, bool hidden)
+    {
+        Network_Manager manager = Network_Manager.singleton as Network_Manager;
+        CharacterBase localCharacter = manager != null ? manager.Player_List.Find(p => p != null && p.isLocalPlayer) : null;
+        bool visibleToMe = !hidden || (localCharacter != null && localCharacter.TeamID == BushTeamID);
+
+        foreach (Renderer renderer in GetComponentsInChildren<Renderer>())
+        {
+            renderer.enabled = visibleToMe;
+        }
     }
     public void SetPower(int power)
     {
