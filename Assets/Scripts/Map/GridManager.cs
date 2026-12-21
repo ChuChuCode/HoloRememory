@@ -39,6 +39,18 @@ public class GridManager : MonoBehaviour
         return new Vector3(coord.x * cellSize, 0f, coord.y * cellSize);
     }
 
+    // The floor sits at y=0, and a block's pivot is at its own center - so
+    // it needs lifting by half its own rendered height for its bottom to
+    // rest ON the floor instead of sinking into it or floating above it.
+    // Static (not tied to grid X/Z) since it's about a block's own vertical
+    // size, not its grid position - used for both world-space placement
+    // (MapLoader.BlockPosition) and local-space placement relative to a
+    // parent (SmokeField's tiles). Get this wrong and a visual either sinks
+    // into the floor or hovers above it - route every "anchor this block to
+    // the ground" call through here instead of recomputing height * 0.5f
+    // by hand.
+    public static float GroundAnchoredPivotY(float height) => height * 0.5f;
+
     public void Register(Vector2Int coord, GridCell cell)
     {
         cells[coord] = cell;
