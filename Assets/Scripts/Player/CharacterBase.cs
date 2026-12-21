@@ -21,8 +21,18 @@ namespace HR.Object.Player{
 [RequireComponent(typeof(CharacterSkillBase))]
 [RequireComponent(typeof(Outline))]
 [RequireComponent(typeof(Rigidbody))]
-public abstract class CharacterBase: Health
+public abstract class CharacterBase: Health, IBushHideable, IBushTeamOwned
 {
+    // TODO(placeholder visuals): every skill-driven visual on this class that
+    // builds its own shape at runtime (GameObject.CreatePrimitive/
+    // ProceduralShapes.ApplyColor) instead of referencing a real authored
+    // model - ShowRunawayChargeVisual's car box, RpcShowMountVisual's mount
+    // shapes, ShowMoaiVisual's statue cylinder - is a stand-in for real
+    // per-character/per-mount/per-skill art and animation that doesn't exist
+    // yet. Once that art exists, replace each Instantiate/CreatePrimitive
+    // call with the real prefab/animation the same way RpcShowMountVisual
+    // already does for MountData.VisualPrefab, rather than tinting a plain
+    // shape.
     [Header("Animator")]
     [SerializeField] protected Animator animator;
     [SerializeField] protected NetworkAnimator networkAnimator;
@@ -215,6 +225,26 @@ public abstract class CharacterBase: Health
         isHastedByDice = false;
         diceHasteRoutine = null;
     }
+    // Towa's "Smoke Field": a brief speed boost the instant it's dropped - a
+    // nod to her own Apex main Bangalore's passive "Double Time" (faster
+    // while exposed/under fire) - same one-shot timed-buff shape as
+    // isHastedByDice above.
+    [SyncVar] bool isHastedBySmoke;
+    [SerializeField] float smokeHasteMultiplier = 1.3f;
+    Coroutine smokeHasteRoutine;
+    [Server]
+    public void ApplySmokeHaste(float duration)
+    {
+        if (smokeHasteRoutine != null) StopCoroutine(smokeHasteRoutine);
+        smokeHasteRoutine = StartCoroutine(SmokeHasteRoutine(duration));
+    }
+    IEnumerator SmokeHasteRoutine(float duration)
+    {
+        isHastedBySmoke = true;
+        yield return new WaitForSeconds(duration);
+        isHastedBySmoke = false;
+        smokeHasteRoutine = null;
+    }
     // Chihaya's "Brake Failure": a forced-forward charge, steerable (facingDir
     // still responds to input in CharacterMove below, same as always) but
     // never stops on its own - only CheckRunawayCharge's own lookahead below
@@ -337,11 +367,272 @@ public abstract class CharacterBase: Health
             CmdEndRunawayCharge(next);
         }
     }
+    // Koseki Bijou's "Moai Transformation": an ultimate that turns the caster
+    // into a stone Moai statue for a few seconds - fully immune to damage
+    // (reuses the same isBombImmune/RestartBombImmune a Mount's Dismount
+    // already grants, just for the whole duration instead of a brief grace
+    // window - ExplosionSegment is the only damage source, and HealthDamage's
+    // existing `if (isBombImmune) return false;` already covers this with no
+    // extra check needed here) and unable to move (SetSkillLock, same lock
+    // MountStaggerLockRoutine below uses) - then automatically reverts on its
+    // own timer, unlike Chihaya's charge which only ends on an outside event.
+    [SyncVar(hook = nameof(OnMoaiFormChanged))] bool isMoaiForm;
+    public bool IsMoaiForm => isMoaiForm;
+    Coroutine moaiFormRoutine;
+    void OnMoaiFormChanged(bool oldValue, bool newValue)
+    {
+        if (newValue) ShowMoaiVisual();
+        else HideMoaiVisual();
+    }
+    // Total real time the form actually holds - duration (the hold itself,
+    // counting the entry hop below) PLUS one more mountStaggerDuration for
+    // the symmetric exit hop (see MoaiFormLockRoutine) - the statue jumps
+    // again before turning back, not just snapping back to the character
+    // instantly. isBombImmune/isMoaiForm both need to span this whole
+    // stretched-out window, not just the original duration, so both hops are
+    // just as invincible as the hold in between.
+    [Server]
+    public void BeginMoaiForm(float duration)
+    {
+        if (moaiFormRoutine != null) StopCoroutine(moaiFormRoutine);
+        float totalDuration = duration + mountStaggerDuration;
+        isMoaiForm = true;
+        RestartBombImmune(totalDuration);
+        TargetApplyMoaiFormLock(connectionToClient, duration);
+        moaiFormRoutine = StartCoroutine(EndMoaiFormAfter(totalDuration));
+    }
+    IEnumerator EndMoaiFormAfter(float totalDuration)
+    {
+        yield return new WaitForSeconds(totalDuration);
+        isMoaiForm = false;
+        moaiFormRoutine = null;
+    }
+    // Movement is client-authoritative, so the lock has to be applied here on
+    // the owning client - same split as TargetApplyMount/
+    // TargetApplyRunawayChargeStagger. Reuses the same brief hop pop as those
+    // two (mountStaggerDuration/mountHopHeight) for both the "lifted up"
+    // moment going in AND the matching hop coming back out, holding the lock
+    // (and, server-side, isMoaiForm/isBombImmune - see BeginMoaiForm above)
+    // for the whole stretch in between with no further transform writes -
+    // unlike HopRoutine's own lerp, a statue should snap into place and stay
+    // put, not slowly arc through the whole hold.
+    [TargetRpc]
+    void TargetApplyMoaiFormLock(NetworkConnection target, float duration)
+    {
+        StartCoroutine(MoaiFormLockRoutine(duration));
+    }
+    IEnumerator MoaiFormLockRoutine(float duration)
+    {
+        SetSkillLock(true);
+        yield return StartCoroutine(HopRoutine(mountStaggerDuration, 0f));
+        float remaining = duration - mountStaggerDuration;
+        if (remaining > 0f) yield return new WaitForSeconds(remaining);
+        yield return StartCoroutine(HopRoutine(mountStaggerDuration, 0f));
+        SetSkillLock(false);
+    }
+    GameObject moaiVisualInstance;
+    [Tooltip("Placeholder Moai-statue tint (see ShowMoaiVisual) - a plain shape standing in for a real statue model.")]
+    [SerializeField] Color moaiStoneColor = new Color(0.55f, 0.3f, 0.65f);
+    // Placeholder only, same spirit as ShowRunawayChargeVisual/
+    // RpcShowMountVisual - a plain tinted shape standing in for a real Moai
+    // model/animation. Unlike those two (which add alongside the still-
+    // visible character), this one actually replaces it - "becomes a statue"
+    // reads as the character itself disappearing, not something extra
+    // appearing next to them - so bodyRenderers are hidden for the duration,
+    // same direct renderer.enabled toggle OnHiddenInBushChanged already uses.
+    void ShowMoaiVisual()
+    {
+        SetBodyRenderersVisible(false);
+        if (moaiVisualInstance != null) Destroy(moaiVisualInstance);
+        moaiVisualInstance = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        Destroy(moaiVisualInstance.GetComponent<Collider>());
+        moaiVisualInstance.transform.SetParent(transform, false);
+        moaiVisualInstance.transform.localPosition = new Vector3(0f, 0.5f, 0f);
+        moaiVisualInstance.transform.localScale = new Vector3(0.5f, 0.5f, 0.5f);
+        ProceduralShapes.ApplyColor(moaiVisualInstance.GetComponent<Renderer>(), moaiStoneColor);
+    }
+    void HideMoaiVisual()
+    {
+        SetBodyRenderersVisible(true);
+        if (moaiVisualInstance != null) Destroy(moaiVisualInstance);
+        moaiVisualInstance = null;
+    }
+    void SetBodyRenderersVisible(bool visible)
+    {
+        if (bodyRenderers == null) return;
+        foreach (Renderer renderer in bodyRenderers)
+        {
+            if (renderer != null) renderer.enabled = visible;
+        }
+    }
+    // Ollie's "Head Bomb": similar shape to Chihaya's Brake Failure
+    // (isOnRunawayCharge) - forced-forward, steerable, never stops on its
+    // own - but instead of the CHARACTER herself charging, her own body
+    // stays locked in place (SetSkillLock, same freeze Mount/Moai above
+    // use) while a separate networked bomb object (OllieHeadBomb) launches
+    // from her position and does the actual traveling. Movement is still
+    // entirely client-authoritative and still driven by THIS object's own
+    // moveVector/facingDir (CharacterMove above keeps those updated
+    // regardless of lock state, same as every other locked state) -
+    // FixedUpdate below just redirects where that velocity actually gets
+    // applied: her own Rigidbody normally, the head bomb's Rigidbody while
+    // one is active. Unlike isOnRunawayCharge, this never ends itself on
+    // hitting a character - only an actual obstacle (see
+    // OllieHeadBomb.CheckStop) - and doesn't return control the instant it
+    // stops either: it waits out its own ordinary bomb fuse in place first
+    // (armed only once it's done moving - see OllieHeadBomb.CmdStopAndArm),
+    // same timing a normal placed bomb already uses, and only unlocks once
+    // that fuse actually goes off (OllieHeadBomb.SpawnExplosion calls
+    // EndHeadBomb below).
+    OllieHeadBomb activeHeadBomb;
+    public bool IsHeadBombActive => activeHeadBomb != null;
+    // True only while the head is still actually flying (not yet stopped/
+    // armed) - the window where her own moveVector/facingDir input needs
+    // redirecting onto IT instead of her own body (FixedUpdate,
+    // OnMovementCancelled, CharacterMove's rotation guard all key off this).
+    // False again the instant it stops even though activeHeadBomb itself
+    // stays set until the explosion - see ReleaseHeadBombLock below.
+    bool IsPilotingHeadBomb => activeHeadBomb != null && !activeHeadBomb.HasStopped;
+    // Synced to every peer (not just the owner) - everyone watching should
+    // see her head actually missing while it's out, the same "everyone sees
+    // this" spirit as isMoaiForm's own visual hook.
+    [SyncVar(hook = nameof(OnHeadHiddenChanged))] bool isHeadHidden;
+    void OnHeadHiddenChanged(bool oldValue, bool newValue)
+    {
+        // Named-child hiding (SetNamedChildrenVisible) only ever worked
+        // against the old procedural placeholder (separate "Cube"-named
+        // GameObjects, each with their own Renderer) - Ollie's real rigged
+        // model (base model no outline.fbx) has just 2 renderers total, both
+        // merged skinned meshes with no isolated head submesh, so that call
+        // was silently a no-op and her whole body stayed visible (looked
+        // like a duplicate body) the entire time Head Bomb was out. Hiding
+        // the same bodyRenderers Moai Form/bush-hiding already use at least
+        // makes her actual body disappear while the bomb is out, even
+        // though the flying object itself still shows her whole model
+        // rather than just a head (no separate head geometry exists yet to
+        // show in isolation - a real visual fix needs that art).
+        SetBodyRenderersVisible(!newValue);
+    }
+    [Server]
+    public void BeginHeadBomb(GameObject headBombPrefab, float fuseDelay)
+    {
+        if (headBombPrefab == null) return;
+        isHeadHidden = true;
+        GameObject obj = Instantiate(headBombPrefab, transform.position, Quaternion.identity);
+        OllieHeadBomb bomb = obj.GetComponent<OllieHeadBomb>();
+        bomb.SetOwner(this);
+        bomb.SetPower(bombPower);
+        bomb.SetCountsTowardBombLimit(false);
+        bomb.SetFuseTime(fuseDelay);
+        bomb.Configure(facingDir);
+        NetworkServer.Spawn(obj, connectionToClient);
+        activeHeadBomb = bomb;
+        TargetSetActiveHeadBomb(connectionToClient, bomb);
+    }
+    // Movement is client-authoritative, so the lock has to be applied here on
+    // the owning client - same split as TargetApplyMount/
+    // TargetApplyMoaiFormLock (a direct SetSkillLock(true) back in
+    // BeginHeadBomb's own [Server] context would only ever take effect on the
+    // server's own copy, never reaching the actual owning client except by
+    // accident in host mode).
+    [TargetRpc]
+    void TargetSetActiveHeadBomb(NetworkConnection target, OllieHeadBomb bomb)
+    {
+        activeHeadBomb = bomb;
+        SetSkillLock(true);
+        // Same instant-kick as OnRunawayChargeChanged above - standing
+        // perfectly still when the skill fires should still send the head
+        // bomb rolling off in whatever direction Ollie's already facing, not
+        // sit dead still until the next fresh direction key press.
+        moveVector = new Vector2(facingDir.x, facingDir.y);
+    }
+    // Called by OllieHeadBomb.CmdStopAndArm the moment it actually comes to
+    // rest and arms its fuse - Ollie gets her own movement back immediately
+    // rather than staying frozen for however long the fuse still has left.
+    // activeHeadBomb deliberately stays set (not cleared) until it actually
+    // explodes - see EndHeadBomb - so a second skill-key tap still reads as
+    // "stop it early" (OnSkillStarted) instead of offering to launch a second
+    // head in the meantime.
+    [Server]
+    public void ReleaseHeadBombLock()
+    {
+        TargetReleaseHeadBombLock(connectionToClient);
+    }
+    [TargetRpc]
+    void TargetReleaseHeadBombLock(NetworkConnection target)
+    {
+        SetSkillLock(false);
+        // Same unconditional stop as OnRunawayChargeChanged's own ending
+        // branch - IsPilotingHeadBomb's OnMovementCancelled override had
+        // been forcing this onto facingDir the whole flight (that's what
+        // "doesn't stop on its own" means), so without resetting it here
+        // too she'd immediately walk off in that same stale direction the
+        // instant she gets her own movement back, with no key actually held
+        // - whether it stopped by hitting something or by the skill key
+        // being tapped again (both paths land here).
+        moveVector = Vector2.zero;
+    }
+    // Called by OllieHeadBomb.SpawnExplosion once it actually detonates -
+    // this runs on whichever copy of CharacterBase the bomb's own [Server]
+    // context reaches (the server's authoritative one); TargetClearActiveHeadBomb
+    // below mirrors the same clear to the owning client's own local copy,
+    // the one FixedUpdate itself reads every tick. The movement lock itself
+    // was already released back in ReleaseHeadBombLock above, well before
+    // this ever runs.
+    [Server]
+    public void EndHeadBomb()
+    {
+        activeHeadBomb = null;
+        isHeadHidden = false;
+        TargetClearActiveHeadBomb(connectionToClient);
+    }
+    [TargetRpc]
+    void TargetClearActiveHeadBomb(NetworkConnection target)
+    {
+        activeHeadBomb = null;
+    }
+    // Only while it's still actually mid-flight (never stopped/armed) - once
+    // it's stopped it's already a normal independent bomb sitting on the
+    // grid with her own lock already released (ReleaseHeadBombLock), no
+    // longer tied to her fate, so dying some unrelated way afterward
+    // shouldn't make it vanish out from under its own ordinary fuse.
+    [Server]
+    void AbortHeadBomb()
+    {
+        if (activeHeadBomb == null || activeHeadBomb.HasStopped) return;
+        activeHeadBomb.DestroyWithoutExploding();
+        activeHeadBomb = null;
+        isHeadHidden = false;
+        TargetClearActiveHeadBomb(connectionToClient);
+        ReleaseHeadBombLock();
+    }
+    // Towa's "Smoke Field": drops a temporary area (SmokeField) at her own
+    // position that hides anyone standing in it (SmokeField.OnTriggerEnter/
+    // Exit call CharacterBase.SetHiddenInBush directly - same team-relative
+    // visibility as a real Bush), plus a brief speed boost on herself
+    // (ApplySmokeHaste above). Fire-and-forget - unlike Head Bomb/Moai Form/
+    // Runaway Charge, nothing here needs tracking on CharacterBase
+    // afterward, so there's no lock/TargetRpc machinery: the spawned object
+    // is entirely self-contained (see SmokeField.Configure/ExpireRoutine).
+    [Server]
+    public void BeginSmokeField(GameObject smokeFieldPrefab, float fieldDuration, float hasteDuration)
+    {
+        if (smokeFieldPrefab == null) return;
+        // Snapped onto the grid (not the caster's raw, possibly off-cell
+        // transform.position) so the 3x3 area and its 9 tiles line up
+        // exactly with the actual grid cells instead of straddling them.
+        Vector3 spawnPos = GridManager.Instance.GridToWorld(GridManager.Instance.WorldToGrid(transform.position));
+        GameObject obj = Instantiate(smokeFieldPrefab, spawnPos, Quaternion.identity);
+        SmokeField field = obj.GetComponent<SmokeField>();
+        field.Configure(fieldDuration, this);
+        NetworkServer.Spawn(obj);
+        ApplySmokeHaste(hasteDuration);
+    }
     // What FixedUpdate actually drives movement with - moveSpeed alone
     // doesn't reflect a mount's speed bonus/penalty or standing in lava, so
     // anything displaying "current speed" (LocalPlayerHUD) should read
     // this, not moveSpeed.
-    public float EffectiveMoveSpeed => Mathf.Max(0f, (moveSpeed + mountSpeedModifier) * (isSlowedByLava ? lavaSlowMultiplier : 1f) * (isSlowedByHammer ? hammerSlowMultiplier : 1f) * (isHastedByDice ? diceHasteMultiplier : 1f) * (isOnRunawayCharge ? runawayChargeSpeedMultiplier : 1f));
+    public float EffectiveMoveSpeed => Mathf.Max(0f, (moveSpeed + mountSpeedModifier) * (isSlowedByLava ? lavaSlowMultiplier : 1f) * (isSlowedByHammer ? hammerSlowMultiplier : 1f) * (isHastedByDice ? diceHasteMultiplier : 1f) * (isHastedBySmoke ? smokeHasteMultiplier : 1f) * (isOnRunawayCharge ? runawayChargeSpeedMultiplier : 1f));
     // A hammer hit's only entry point - server-side. A mounted target just
     // loses the mount (same stagger-hop a bomb hit already causes via
     // HealthDamage/Dismount) and isn't also slowed; an unmounted one is
@@ -552,7 +843,13 @@ public abstract class CharacterBase: Health
         // change what cell you're in, so cell-change alone can't catch it).
         // forcedAutoBomb (the Chaos debuff) skips the hold threshold - it
         // should start spamming immediately, not wait for a real hold.
-        bool wantsAutoPlace = forcedAutoBomb || (isHoldingBomb && Time.time - holdStartTime >= autoBombHoldThreshold);
+        // isSkillLocked excluded here too - a skill that roots her in place
+        // without granting immunity (Ollie's Head Bomb in particular - Moai/
+        // Mount both already cover their own lock with full bomb immunity,
+        // see HealthDamage/RestartBombImmune) would otherwise let her drop a
+        // bomb on the one cell she's stuck standing in and have no way to
+        // ever walk off it before it goes off.
+        bool wantsAutoPlace = !isSkillLocked && (forcedAutoBomb || (isHoldingBomb && Time.time - holdStartTime >= autoBombHoldThreshold));
         if (wantsAutoPlace && Time.time >= nextBombPlaceTime)
         {
             Vector2Int currentCell = GridManager.Instance.WorldToGrid(transform.position);
@@ -577,6 +874,11 @@ public abstract class CharacterBase: Health
             skillComponent.CancelAim();
             return;
         }
+        // Same isSkillLocked exclusion as the auto-place check above - an
+        // immediate press-to-place (not just holding) would otherwise still
+        // slip a bomb in under her own feet while she's rooted in place with
+        // no way to step off it.
+        if (isSkillLocked) return;
 
         isHoldingBomb = true;
         holdStartTime = Time.time;
@@ -626,6 +928,11 @@ public abstract class CharacterBase: Health
     // alive" count - a player mid-respawn-wait still has lives left.
     protected override void OnHealthDepleted()
     {
+        // Regardless of which forced-movement state (if any - see
+        // ResetMovementStatesOnDeath) was active, none of them should
+        // survive past this point.
+        ResetMovementStatesOnDeath();
+
         // Testing shouldn't ever get interrupted by a death screen, input
         // lock, random-spawn teleport, or (after enough hits) a real
         // elimination/match-end screen - skip the whole lives/respawn-wait
@@ -687,6 +994,28 @@ public abstract class CharacterBase: Health
         }
         base.OnHealthDepleted(); // sets isDead = true -> Death() via the hook
     }
+    // Shared by every death path (OnHealthDepleted's normal/sandbox branches
+    // AND EliminateInstantly's Sudden Death path, which bypasses
+    // OnHealthDepleted entirely) - none of this class's forced-movement
+    // states should ever survive past a death, regardless of which one was
+    // active or which path killed her:
+    // - RunawayCharge forces moveVector onto facingDir while active and
+    //   otherwise only ends via CheckRunawayCharge's own hit detection,
+    //   which stops running the instant isDead/isWaitingToRespawn make
+    //   FixedUpdate return early - EliminateInstantly in particular skips
+    //   HealthDamage's own isOnRunawayCharge-absorbs-the-hit branch
+    //   entirely, so this is the only place that would ever end it.
+    // - AbortHeadBomb covers the other forced-movement case
+    //   (OllieHeadBomb) the same way.
+    // moveVector itself is reset separately in OnWaitingToRespawnChanged -
+    // by the time that fires she might not be in either state above, e.g. a
+    // perfectly ordinary death mid-stride with a direction still held.
+    [Server]
+    void ResetMovementStatesOnDeath()
+    {
+        AbortHeadBomb();
+        if (isOnRunawayCharge) EndRunawayCharge();
+    }
     // Sudden Death's falling blocks (see Network_Manager's sudden-death
     // routine / FallingBlock) call this instead of HealthDamage - the whole
     // point of Sudden Death is to force the match to actually conclude once
@@ -698,6 +1027,7 @@ public abstract class CharacterBase: Health
     public void EliminateInstantly()
     {
         if (isDead) return;
+        ResetMovementStatesOnDeath();
         TargetClearDebuffs(connectionToClient);
         RpcStopDebuffFlash();
         TargetRecordDeath(connectionToClient);
@@ -741,8 +1071,23 @@ public abstract class CharacterBase: Health
         if (!isLocalPlayer) return;
 
         DeadScreen.instance.isDead(newValue);
-        if (newValue) InputComponent.instance.playerInput.Player.Disable();
-        else InputComponent.instance.playerInput.Player.Enable();
+        if (newValue)
+        {
+            InputComponent.instance.playerInput.Player.Disable();
+        }
+        else
+        {
+            // Respawning shouldn't carry over whatever direction was still
+            // "held" the instant she died - the input map was disabled the
+            // whole time she was dead/waiting, so releasing a key during
+            // that window never fired the usual cancel callback to zero
+            // this out, and ResetMovementStatesOnDeath's RunawayCharge/
+            // HeadBomb cases both force this to a nonzero value while
+            // active in the first place. Without this she'd otherwise just
+            // start walking the instant she reappears, no key held at all.
+            moveVector = Vector2.zero;
+            InputComponent.instance.playerInput.Player.Enable();
+        }
     }
     void SetPresence(bool active)
     {
@@ -911,6 +1256,11 @@ public abstract class CharacterBase: Health
             facingDir = Mathf.Abs(moveVector.x) > Mathf.Abs(moveVector.y)
                 ? new Vector2Int(moveVector.x > 0 ? 1 : -1, 0)
                 : new Vector2Int(0, moveVector.y > 0 ? 1 : -1);
+            // Snap moveVector itself onto the same single axis as facingDir -
+            // a diagonal composite input (e.g. W+D both held) would otherwise
+            // still drive diagonal velocity in FixedUpdate/ClientDrive even
+            // though facing/aiming already only ever picks one cardinal axis.
+            moveVector = new Vector2(facingDir.x, facingDir.y);
             // Rotate the instant facingDir changes, not on the next
             // FixedUpdate tick (moved here from there) - FixedUpdate runs on
             // a fixed timestep that isn't synced to this input callback's
@@ -927,7 +1277,13 @@ public abstract class CharacterBase: Health
             // cardinal direction looks the same as "off by 90 degrees").
             // Setting it right here, in lockstep with facingDir itself,
             // removes the gap entirely.
-            if (!isInputLocked && InputRestriction != TutorialInputRestriction.BombOnly)
+            // Piloting the head bomb excluded here too - facingDir still has
+            // to keep updating above (it's what steers the bomb), but
+            // Ollie's own body is frozen in place for as long as it's still
+            // flying (SetSkillLock, released early by ReleaseHeadBombLock
+            // the instant it stops) and shouldn't visibly spin in place to
+            // match every steering tap while it's out.
+            if (!isInputLocked && InputRestriction != TutorialInputRestriction.BombOnly && !IsPilotingHeadBomb)
             {
                 transform.rotation = Quaternion.LookRotation(new Vector3(facingDir.x, 0, facingDir.y));
             }
@@ -941,10 +1297,11 @@ public abstract class CharacterBase: Health
     [SyncVar] public bool TutorialPickedUpItem;
     protected void OnMovementCancelled(CallbackContext callback)
     {
-        // Can't stop, only steer - releasing input mid-charge keeps carrying
-        // it forward in whatever direction it's still facing instead of
-        // actually stopping (see isOnRunawayCharge's own comment).
-        moveVector = isOnRunawayCharge ? new Vector2(facingDir.x, facingDir.y) : Vector2.zero;
+        // Can't stop, only steer - releasing input mid-charge/mid-flight
+        // keeps carrying it forward in whatever direction it's still facing
+        // instead of actually stopping (see isOnRunawayCharge/
+        // activeHeadBomb's own comments).
+        moveVector = (isOnRunawayCharge || IsPilotingHeadBomb) ? new Vector2(facingDir.x, facingDir.y) : Vector2.zero;
     }
     // Named (not inline lambda) so OnDestroy can unsubscribe the exact same
     // delegate - an inline lambda can never be removed with -=, it creates a
@@ -962,7 +1319,20 @@ public abstract class CharacterBase: Health
     void OnTabCanceled(CallbackContext _) => OnTabKeyUp();
     void OnBombStarted(CallbackContext _) => StartHoldingBomb();
     void OnBombCanceled(CallbackContext _) => isHoldingBomb = false;
-    void OnSkillStarted(CallbackContext _) => skillComponent.TryActivate();
+    void OnSkillStarted(CallbackContext _)
+    {
+        // Head Bomb's skill key doubles as "stop it now" while it's already
+        // out (OllieSkill.CanUseExtra blocks a normal re-activation attempt
+        // outright, so without this a second tap would just silently do
+        // nothing) - calls straight onto the bomb object this client already
+        // has authority over, same as its own CheckStop does, instead of
+        // round-tripping through CharacterSkillBase's resource/cooldown-gated
+        // CmdActivate for something that isn't spending a second charge.
+        // activeHeadBomb is only ever non-null for Ollie, so this is a no-op
+        // for every other character.
+        if (activeHeadBomb != null) { activeHeadBomb.CmdStopAndArm(); return; }
+        skillComponent.TryActivate();
+    }
     void FixedUpdate()
     {
         // Same guards as Update() - without these, this keeps running for
@@ -1000,6 +1370,12 @@ public abstract class CharacterBase: Health
             // instead, the same way SetSkillLocked already does for its own
             // lock.
             rd.velocity = Vector3.zero;
+            // Ollie's Head Bomb locks HER OWN movement (see BeginHeadBomb)
+            // but still needs somewhere to send the very same moveVector/
+            // facingDir this tick would otherwise have driven her own
+            // Rigidbody with - redirected onto the separate bomb object
+            // that's actually traveling instead.
+            if (activeHeadBomb != null) activeHeadBomb.ClientDrive(moveVector, facingDir);
             return;
         }
         rd.velocity = new Vector3(moveVector.x, 0, moveVector.y) * EffectiveMoveSpeed;
@@ -1290,6 +1666,9 @@ public abstract class CharacterBase: Health
     {
         isHiddenInBush = hidden;
     }
+    // IBushTeamOwned - lets BushBlock's occupantTeamIds track this character
+    // the same way it already did before IBushHideable existed.
+    public int BushTeamID => TeamID;
     // Fires on every peer whenever isHiddenInBush changes (same "runs
     // everywhere, including the owner" SyncVar hook behavior as
     // isDead/lives above). Concealment is team-relative: yourself and your
