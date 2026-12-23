@@ -149,6 +149,17 @@ public class KroniiSkill : CharacterSkillBase
         {
             Vector3 start = owner.transform.position;
             Vector3 destination = waypoints[i];
+            // Only replay XZ - the recorded Y can occasionally be a
+            // transient physics-sag dip (the server's own copy of this
+            // Rigidbody only has its velocity actively zeroed for
+            // isLocalPlayer, see CharacterBase.FixedUpdate, so between
+            // NetworkTransform corrections it can sag slightly below true
+            // ground height) that FixedUpdate above happened to sample.
+            // Floor height is flat/uniform anyway (GridToWorld always
+            // returns y=0 - see PushableBlock.PushRoutine's own comment),
+            // so trusting her current Y instead of the recorded one avoids
+            // ever planting her visibly into the floor.
+            destination.y = owner.transform.position.y;
             float elapsed = 0f;
             while (elapsed < segmentDuration)
             {
