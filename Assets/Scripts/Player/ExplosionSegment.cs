@@ -66,7 +66,14 @@ public class ExplosionSegment : NetworkBehaviour
         Network_Manager manager = Network_Manager.singleton as Network_Manager;
         if (manager == null) return;
 
-        foreach (CharacterBase character in manager.Player_List)
+        // Snapshotted (.ToArray()) before iterating on all three below - a
+        // lethal hit's own death handling can synchronously mutate these
+        // same lists from inside HealthDamage (e.g. OnHealthDepleted's
+        // sandbox-target branch does Manager.SandboxTargetCharacters.Remove
+        // (this) immediately, not deferred like NetworkServer.Destroy),
+        // which throws "Collection was modified" if done to the live list
+        // mid-foreach.
+        foreach (CharacterBase character in manager.Player_List.ToArray())
         {
             if (character.isDead || hitTargets.Contains(character) || character == immuneCharacter) continue;
             if (ownerTeamId.HasValue && character != ownerCharacter && character.TeamID == ownerTeamId.Value) continue;
@@ -78,7 +85,7 @@ public class ExplosionSegment : NetworkBehaviour
         // Sandbox's placed standing-character targets (e.g. "Dummy
         // (Person)") are deliberately kept OUT of Player_List - see
         // Network_Manager.SandboxTargetCharacters' own comment.
-        foreach (CharacterBase character in manager.SandboxTargetCharacters)
+        foreach (CharacterBase character in manager.SandboxTargetCharacters.ToArray())
         {
             if (character == null || character.isDead || hitTargets.Contains(character) || character == immuneCharacter) continue;
             if (ownerTeamId.HasValue && character != ownerCharacter && character.TeamID == ownerTeamId.Value) continue;
@@ -87,7 +94,7 @@ public class ExplosionSegment : NetworkBehaviour
             character.HealthDamage(damage);
         }
 
-        foreach (Minion minion in manager.Minion_List)
+        foreach (Minion minion in manager.Minion_List.ToArray())
         {
             if (minion.isDead || hitMinions.Contains(minion)) continue;
             if (GridManager.Instance.WorldToGrid(minion.transform.position) != cell) continue;
