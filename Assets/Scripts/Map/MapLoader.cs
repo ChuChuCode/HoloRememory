@@ -163,16 +163,11 @@ public class MapLoader : MonoBehaviour
         }
     }
 
-    // Matches GridSpawnerEditor's obstacle stacking formula
-    // (Assets/Scripts/GridSpawnerEditor.cs:137-146): floor sits at y=0, and a
-    // block's pivot is centered half its own rendered height above that, so
-    // its bottom rests on the floor instead of sinking into/floating level
-    // with it.
     Vector3 BlockPosition(GameObject prefab, Vector3 floorPos)
     {
         Renderer r = prefab.GetComponentInChildren<Renderer>();
         float height = r != null ? r.bounds.size.y : 1f;
-        return floorPos + Vector3.up * (height * 0.5f);
+        return floorPos + Vector3.up * GridManager.GroundAnchoredPivotY(height);
     }
 
     // Server-only Instantiate + NetworkServer.Spawn, for any prefab that's a

@@ -142,7 +142,7 @@ public class GridSpawnerEditor : MonoBehaviour
                 obstacle.transform.SetParent(transform);
                 obstacle.transform.localPosition = new Vector3(
                     x * cellSize - offsetX,
-                    totalHeight * 0.5f,
+                    GridManager.GroundAnchoredPivotY(totalHeight),
                     y * cellSize - offsetZ
                 );
                 obstacle.transform.localScale = new Vector3(
