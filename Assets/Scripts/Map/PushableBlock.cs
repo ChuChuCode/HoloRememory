@@ -77,19 +77,24 @@ public class PushableBlock : NetworkBehaviour
     [ServerCallback]
     void OnTriggerEnter(Collider other)
     {
-        var netId = other.GetComponentInParent<NetworkIdentity>();
-        if (netId == null) return;
+        // CharacterBase specifically, not just any NetworkIdentity - a Bush
+        // or SmokeField tile overlapping this block is also a
+        // NetworkBehaviour (has a NetworkIdentity) and, as of this session,
+        // also carries its own Rigidbody for trigger detection, so it would
+        // otherwise get mistaken for "a player standing on me" too.
+        CharacterBase character = other.GetComponentInParent<CharacterBase>();
+        if (character == null) return;
 
-        playersOnBlock.Add(netId);
+        playersOnBlock.Add(character.netIdentity);
     }
 
     [ServerCallback]
     void OnTriggerExit(Collider other)
     {
-        var netId = other.GetComponentInParent<NetworkIdentity>();
-        if (netId == null) return;
+        CharacterBase character = other.GetComponentInParent<CharacterBase>();
+        if (character == null) return;
 
-        playersOnBlock.Remove(netId);
+        playersOnBlock.Remove(character.netIdentity);
 
         if (playersOnBlock.Count == 0)
         {
