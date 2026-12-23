@@ -21,7 +21,7 @@ namespace HR.Object.Player{
 [RequireComponent(typeof(CharacterSkillBase))]
 [RequireComponent(typeof(Outline))]
 [RequireComponent(typeof(Rigidbody))]
-public abstract class CharacterBase: Health, IBushHideable, IBushTeamOwned
+public abstract class CharacterBase: Health
 {
     // TODO(placeholder visuals): every skill-driven visual on this class that
     // builds its own shape at runtime (GameObject.CreatePrimitive/
@@ -1660,9 +1660,6 @@ public abstract class CharacterBase: Health, IBushHideable, IBushTeamOwned
     {
         isHiddenInBush = hidden;
     }
-    // IBushTeamOwned - lets BushBlock's occupantTeamIds track this character
-    // the same way it already did before IBushHideable existed.
-    public int BushTeamID => TeamID;
     // Fires on every peer whenever isHiddenInBush changes (same "runs
     // everywhere, including the owner" SyncVar hook behavior as
     // isDead/lives above). Concealment is team-relative: yourself and your

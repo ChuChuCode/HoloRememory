@@ -6,10 +6,10 @@ using HR.Object.Player;
 
 namespace HR.Map{
 // Walkable terrain - see GridCell.Bush/GridManager.IsOccupied for why it
-// doesn't block movement. Conceals whoever's standing in it (see
-// CharacterBase.SetHiddenInBush) and can be burned away by an explosion
-// passing through (see BombBase.SideExoplosion), unlike DestructibleBlock:
-// no item drop, and the blast isn't stopped by it either.
+// doesn't block movement. Conceals a character or item standing/sitting
+// inside it, and can be burned away by an explosion passing through (see
+// BombBase.SideExoplosion), unlike DestructibleBlock: no item drop, and the
+// blast isn't stopped by it either.
 [RequireComponent(typeof(GridCell))]
 public class BushBlock : NetworkBehaviour
 {
@@ -22,11 +22,13 @@ public class BushBlock : NetworkBehaviour
     Renderer bushRenderer;
     Material defaultMaterial;
 
-    // Tracked so Break() can reveal anyone still inside - the same blast
-    // that breaks this bush will very likely also hit them, but not
-    // guaranteed (e.g. they've got a mount absorbing the hit), and leaving
-    // them hidden inside terrain that no longer exists would be a bug.
+    // Tracked so Break() can reveal anyone/anything still inside - the same
+    // blast that breaks this bush will very likely also hit them, but not
+    // guaranteed (e.g. a character's got a mount absorbing the hit), and
+    // leaving something hidden inside terrain that no longer exists would
+    // be a bug.
     readonly List<CharacterBase> hiddenCharacters = new();
+    readonly List<Item> hiddenItems = new();
     // One entry per currently-hiding character (duplicates allowed - two
     // teammates hiding at once shouldn't un-fade the bush the moment just
     // one of them leaves). Replicated so every client can decide FOR
@@ -67,22 +69,42 @@ public class BushBlock : NetworkBehaviour
     void OnTriggerEnter(Collider other)
     {
         CharacterBase character = other.GetComponentInParent<CharacterBase>();
-        if (character == null || hiddenCharacters.Contains(character)) return;
+        if (character != null)
+        {
+            if (hiddenCharacters.Contains(character)) return;
+            hiddenCharacters.Add(character);
+            character.SetHiddenInBush(true);
+            occupantTeamIds.Add(character.TeamID);
+            return;
+        }
 
-        hiddenCharacters.Add(character);
-        character.SetHiddenInBush(true);
-        occupantTeamIds.Add(character.TeamID);
+        Item item = other.GetComponentInParent<Item>();
+        if (item != null)
+        {
+            if (hiddenItems.Contains(item)) return;
+            hiddenItems.Add(item);
+            item.SetHiddenInBush(true);
+        }
     }
 
     [ServerCallback]
     void OnTriggerExit(Collider other)
     {
         CharacterBase character = other.GetComponentInParent<CharacterBase>();
-        if (character == null) return;
+        if (character != null)
+        {
+            if (!hiddenCharacters.Remove(character)) return;
+            character.SetHiddenInBush(false);
+            occupantTeamIds.Remove(character.TeamID); // removes just one matching entry
+            return;
+        }
 
-        hiddenCharacters.Remove(character);
-        character.SetHiddenInBush(false);
-        occupantTeamIds.Remove(character.TeamID); // removes just one matching entry
+        Item item = other.GetComponentInParent<Item>();
+        if (item != null)
+        {
+            if (!hiddenItems.Remove(item)) return;
+            item.SetHiddenInBush(false);
+        }
     }
 
     // Re-evaluated from scratch (not incrementally) whenever occupantTeamIds
@@ -109,9 +131,16 @@ public class BushBlock : NetworkBehaviour
     {
         foreach (CharacterBase character in hiddenCharacters)
         {
-            if (character != null) character.SetHiddenInBush(false);
+            if (character == null) continue;
+            character.SetHiddenInBush(false);
+        }
+        foreach (Item item in hiddenItems)
+        {
+            if (item == null) continue;
+            item.SetHiddenInBush(false);
         }
         hiddenCharacters.Clear();
+        hiddenItems.Clear();
         occupantTeamIds.Clear();
 
         // Same "don't rely solely on NetworkServer.Destroy's scene-object

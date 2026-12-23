@@ -2,12 +2,11 @@ using UnityEngine;
 using Mirror;
 using HR.Object.Player;
 using HR.Map;
-using HR.Network;
 using System.Collections;
 using System.Collections.Generic;
 
 namespace HR.Object.Skill{
-public class BombBase : NetworkBehaviour, IBushHideable, IBushTeamOwned
+public class BombBase : NetworkBehaviour
 {
     [SerializeField] protected CharacterBase Owned;
     // Read-only access for skills that aren't themselves a BombBase (e.g.
@@ -179,31 +178,6 @@ public class BombBase : NetworkBehaviour, IBushHideable, IBushTeamOwned
     public void SetOwner(CharacterBase owner)
     {
         Owned = owner;
-    }
-    // IBushTeamOwned - lets BushBlock's occupantTeamIds track a hidden bomb
-    // the same way it already tracks a hidden character.
-    public int BushTeamID => Owned != null ? Owned.TeamID : -1;
-
-    // Same team-relative concealment as CharacterBase.SetHiddenInBush - the
-    // owner's own team still sees this bomb (e.g. Botan's SSRB, chasing an
-    // enemy through a Bush/Smoke Field), every other team's clients just
-    // disable the renderers outright.
-    [SyncVar(hook = nameof(OnHiddenInBushChanged))] bool isHiddenInBush;
-    [Server]
-    public void SetHiddenInBush(bool hidden)
-    {
-        isHiddenInBush = hidden;
-    }
-    void OnHiddenInBushChanged(bool _, bool hidden)
-    {
-        Network_Manager manager = Network_Manager.singleton as Network_Manager;
-        CharacterBase localCharacter = manager != null ? manager.Player_List.Find(p => p != null && p.isLocalPlayer) : null;
-        bool visibleToMe = !hidden || (localCharacter != null && localCharacter.TeamID == BushTeamID);
-
-        foreach (Renderer renderer in GetComponentsInChildren<Renderer>())
-        {
-            renderer.enabled = visibleToMe;
-        }
     }
     public void SetPower(int power)
     {

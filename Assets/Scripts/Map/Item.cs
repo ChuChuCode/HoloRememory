@@ -20,5 +20,24 @@ public abstract class Item : NetworkBehaviour
     }
 
     protected abstract void Apply(CharacterBase character);
+
+    // Called by BushBlock on the server (OnTriggerEnter/Exit/Break) - not
+    // team-relative like CharacterBase.SetHiddenInBush: nobody (not even the
+    // owner's own team) should be able to tell what's sitting under grass
+    // until it's uncovered, so every peer just disables the renderers
+    // outright.
+    [SyncVar(hook = nameof(OnHiddenInBushChanged))] bool isHiddenInBush;
+    [Server]
+    public void SetHiddenInBush(bool hidden)
+    {
+        isHiddenInBush = hidden;
+    }
+    void OnHiddenInBushChanged(bool _, bool hidden)
+    {
+        foreach (Renderer renderer in GetComponentsInChildren<Renderer>())
+        {
+            renderer.enabled = !hidden;
+        }
+    }
 }
 }
