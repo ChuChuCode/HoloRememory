@@ -768,7 +768,22 @@ public abstract class CharacterBase: Health
         baseMoveSpeed = moveSpeed;
         baseBombPower = bombPower;
         baseMaxBombAmount = maxBombAmount;
-        Manager.Player_List.Add(this);
+        // A Sandbox standing target (e.g. "Dummy (Person)") carries this
+        // marker on its own prefab - checked here, before Player_List ever
+        // sees it, rather than added then immediately removed afterward
+        // (this runs synchronously inside Instantiate(), before the
+        // instantiating code - CmdPlaceSandboxObject - regains control to
+        // do any such cleanup itself). See SandboxStandingTargetMarker's
+        // own comment and Network_Manager.SandboxTargetCharacters' own
+        // comment for why it needs to be a separate list at all.
+        if (TryGetComponent<SandboxStandingTargetMarker>(out _))
+        {
+            Manager.SandboxTargetCharacters.Add(this);
+        }
+        else
+        {
+            Manager.Player_List.Add(this);
+        }
         DontDestroyOnLoad(gameObject);
         ReplaceGridHighlightWithCornerFrame();
         // A new slot just appeared in Player_List - PlayerName/lives haven't
@@ -2207,25 +2222,18 @@ public abstract class CharacterBase: Health
         }
         // A standing, uncontrolled "human" target (e.g. the no-skill Debug
         // character, as opposed to the Minion-based Dummy) - its own
-        // Awake() already unconditionally added it to Player_List (every
-        // CharacterBase does), which would corrupt CheckGameOver's
-        // team-counting and the Lobby/Result scene-transition loops that
-        // assume every Player_List entry maps to a real connection. Remove
-        // it right back out - nothing else runs in between to depend on it
-        // being there. skipInputTeardown is forced true forever on it too:
-        // nobody owns it, so isLocalPlayer never becomes true and none of
-        // its own input ever gets bound, but OnDisable/OnDestroy's shared
-        // input-map teardown (see skipInputTeardown's own comment) doesn't
-        // know that - if this target is ever destroyed (Clear/replaced),
-        // that teardown would still cut off the REAL local player's input
-        // right along with it.
+        // Awake() already joined Network_Manager.SandboxTargetCharacters
+        // instead of Player_List on its own (see SandboxStandingTargetMarker
+        // on its prefab), so there's nothing left to move between lists
+        // here. skipInputTeardown is forced true forever on it too: nobody
+        // owns it, so isLocalPlayer never becomes true and none of its own
+        // input ever gets bound, but OnDisable/OnDestroy's shared input-map
+        // teardown (see skipInputTeardown's own comment) doesn't know
+        // that - if this target is ever destroyed (Clear/replaced), that
+        // teardown would still cut off the REAL local player's input right
+        // along with it.
         else if (instance.TryGetComponent(out placedCharacter))
         {
-            Manager.Player_List.Remove(placedCharacter);
-            // Tracked separately so it's still a valid target for anything
-            // that only checks Player_List/Minion_List for damage (see
-            // Network_Manager.SandboxTargetCharacters' own comment).
-            Manager.SandboxTargetCharacters.Add(placedCharacter);
             placedCharacter.skipInputTeardown = true;
             placedCharacter.lives = 99;
             // Inherited from the character prefab it's cloned from (~60 by

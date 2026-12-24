@@ -101,12 +101,16 @@ public class Network_Manager : NetworkManager
     // placeable button list.
     public List<SandboxPlaceableData> sandboxPlaceableList = new List<SandboxPlaceableData>();
     // Placed, uncontrolled standing-character targets (e.g. "Dummy
-    // (Person)") - deliberately kept OUT of Player_List (see
-    // CharacterBase.CmdPlaceSandboxObject's own comment on why), which
-    // would otherwise make them invisible to anything that only checks
+    // (Person)") - deliberately kept OUT of Player_List. A character whose
+    // prefab carries SandboxStandingTargetMarker joins this list instead of
+    // Player_List straight from its own Awake() (see CharacterBase.Awake's
+    // own comment), since every Player_List entry elsewhere is assumed to
+    // map to a real connection (CheckGameOver's team-counting, the
+    // Lobby/Result scene-transition loops). Being left out of Player_List
+    // would otherwise make these invisible to anything that only checks
     // Player_List/Minion_List for a valid damage target (ExplosionSegment,
-    // NoelSkill, BotanSkill, FallingBlock, GridManager.IsPlayerAt - all
-    // extended to check this too).
+    // NoelSkill, BotanSkill, CallieSkill, FallingBlock, GridManager.IsPlayerAt -
+    // all extended to check this too).
     public List<CharacterBase> SandboxTargetCharacters = new List<CharacterBase>();
     // Set by StartSandbox() - deliberately its own flag, NOT SoloModeActive,
     // so none of Solo's win-condition/tutorial-event logic (CheckSoloWin,

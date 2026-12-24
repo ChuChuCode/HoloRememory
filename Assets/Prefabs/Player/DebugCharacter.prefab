@@ -146,6 +146,7 @@ GameObject:
   - component: {fileID: 1172984831065902691}
   - component: {fileID: 1172984831065902700}
   - component: {fileID: 6952682097031046082}
+  - component: {fileID: 500000001}
   m_Layer: 3
   m_Name: DebugCharacter
   m_TagString: Untagged
@@ -399,6 +400,18 @@ MonoBehaviour:
   syncInterval: 0
   clientAuthority: 1
   animator: {fileID: 2903414604079891456}
+--- !u!114 &500000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9093653501188938057}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e16bc7821fc14b83b4a731a187e68025, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
 --- !u!1001 &4473111450189645826
 PrefabInstance:
   m_ObjectHideFlags: 0
