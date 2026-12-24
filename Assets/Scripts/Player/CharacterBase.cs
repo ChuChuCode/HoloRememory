@@ -649,6 +649,64 @@ public abstract class CharacterBase: Health
         isSlowedByHammer = false;
         hammerSlowRoutine = null;
     }
+    // Mori Calliope's Scythe Swing: knocks a hit player one cell in `dir`.
+    // Movement is client-authoritative (same reasoning as TargetApplyMount
+    // above), so the actual slide has to be driven on the owning client via
+    // TargetRpc, not written to transform.position here on the server.
+    // Blocked destination (checked server-side, where GridManager/Player_List
+    // are authoritative) means no displacement, but the same hitstun
+    // duration still applies either way (see ScytheKnockbackRoutine).
+    [Server]
+    public void ApplyScytheKnockback(Vector2Int dir, float duration)
+    {
+        Vector2Int origin = GridManager.Instance.WorldToGrid(transform.position);
+        Vector2Int destCoord = origin + dir;
+        bool blocked = GridManager.Instance.IsOccupied(destCoord) || GridManager.Instance.IsPlayerAt(destCoord);
+        Vector3 worldOffset = blocked
+            ? Vector3.zero
+            : GridManager.Instance.GridToWorld(destCoord) - GridManager.Instance.GridToWorld(origin);
+        // A Sandbox standing target (e.g. "Dummy (Person)") has no owning
+        // connection at all - nobody ever drives it client-side, so there's
+        // no TargetRpc to send this to (connectionToClient is null). Run
+        // the same slide directly here on the server instead; nothing else
+        // is fighting it for control of this particular character.
+        if (connectionToClient == null)
+        {
+            StartCoroutine(ScytheKnockbackRoutine(worldOffset, duration));
+            return;
+        }
+        TargetApplyScytheKnockback(connectionToClient, worldOffset, duration);
+    }
+    [TargetRpc]
+    void TargetApplyScytheKnockback(NetworkConnection target, Vector3 worldOffset, float duration)
+    {
+        StartCoroutine(ScytheKnockbackRoutine(worldOffset, duration));
+    }
+    // worldOffset is Vector3.zero for a blocked push - skips the slide
+    // entirely but still holds the lock for the full duration, so a
+    // blocked hit reads as "staggered in place" instead of a no-op.
+    IEnumerator ScytheKnockbackRoutine(Vector3 worldOffset, float duration)
+    {
+        SetSkillLock(true);
+        if (worldOffset != Vector3.zero)
+        {
+            Vector3 basePos = transform.position;
+            Vector3 targetPos = basePos + worldOffset;
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                transform.position = Vector3.Lerp(basePos, targetPos, elapsed / duration);
+                yield return null;
+            }
+            transform.position = targetPos;
+        }
+        else
+        {
+            yield return new WaitForSeconds(duration);
+        }
+        SetSkillLock(false);
+    }
     bool isBombImmune;
     GameObject mountVisualInstance;
     // Client-local mirror of "is currently mounted" - the elevated ride

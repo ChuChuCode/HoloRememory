@@ -170,6 +170,36 @@ public static class ProceduralShapes
         return root.transform;
     }
 
+    // Two-part placeholder prop (thin cylinder handle + angled flat blade)
+    // for Mori Calliope's Scythe Swing - same "no real model/animation yet"
+    // reasoning and pivot-at-handle-base convention as BuildHammer, just a
+    // tilted blade instead of a cube head so the silhouette reads as a
+    // scythe rather than a hammer.
+    public static Transform BuildScythe(Transform parent, float handleLength, float bladeSize, Color bladeColor)
+    {
+        GameObject root = new GameObject("Scythe");
+        root.transform.SetParent(parent, false);
+
+        GameObject handle = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        handle.name = "Handle";
+        UnityEngine.Object.Destroy(handle.GetComponent<Collider>());
+        handle.transform.SetParent(root.transform, false);
+        handle.transform.localScale = new Vector3(bladeSize * 0.1f, handleLength * 0.5f, bladeSize * 0.1f);
+        handle.transform.localPosition = new Vector3(0f, handleLength * 0.5f, 0f);
+        ApplyColor(handle.GetComponent<Renderer>(), new Color(0.15f, 0.1f, 0.1f));
+
+        GameObject blade = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        blade.name = "Blade";
+        UnityEngine.Object.Destroy(blade.GetComponent<Collider>());
+        blade.transform.SetParent(root.transform, false);
+        blade.transform.localScale = new Vector3(bladeSize * 0.08f, bladeSize * 0.08f, bladeSize);
+        blade.transform.localPosition = new Vector3(0f, handleLength, bladeSize * 0.4f);
+        blade.transform.localRotation = Quaternion.Euler(50f, 0f, 0f);
+        ApplyColor(blade.GetComponent<Renderer>(), bladeColor);
+
+        return root.transform;
+    }
+
     // Toggles the Renderer on every descendant of `root` whose name exactly
     // matches one of `names` - a leftover from when this model's head/face
     // was assumed to live on its own named sub-objects. It doesn't: the FBX

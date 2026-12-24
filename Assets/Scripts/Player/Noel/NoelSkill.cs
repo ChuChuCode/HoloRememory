@@ -103,14 +103,7 @@ public class NoelSkill : CharacterSkillBase
 
     void Confirm()
     {
-        // Unlocks here, client-side, rather than inside Activate() (which
-        // runs server-side via CmdActivate) - isSkillLocked is a plain,
-        // non-SyncVar field FixedUpdate only ever reads on the owning
-        // client's own copy, same reason Korone/Watame's locks are always
-        // flipped through a TargetRpc back to the owner rather than from
-        // inside their server-side Activate().
         IsAiming = false;
-        owner.SetSkillLock(false);
         ClearHighlight();
         CmdActivate();
         // The raised pose comes down either way, even if CmdActivate's own
@@ -118,6 +111,18 @@ public class NoelSkill : CharacterSkillBase
         // real swing (Activate() actually running) additionally plays
         // RpcSwingHammer, which this hook defers to (see OnAimingChanged).
         CmdSetAiming(false);
+        // Noel can't move/act again until the swing has actually played out
+        // - held here client-side (not inside Activate(), which runs
+        // server-side via CmdActivate - isSkillLocked is a plain, non-SyncVar
+        // field FixedUpdate only reads on the owning client's own copy) so
+        // this still unlocks on schedule even on the rare CanUse-race where
+        // the server rejects the activation and RpcSwingHammer never plays.
+        StartCoroutine(UnlockAfterSwing());
+    }
+    IEnumerator UnlockAfterSwing()
+    {
+        yield return new WaitForSeconds(HammerSwingDuration);
+        owner.SetSkillLock(false);
     }
 
     [Command]
