@@ -449,7 +449,9 @@ public class BombBase : NetworkBehaviour
             Vector2Int coord = origin + direction * i;
             if (GridManager.Instance.TryGetCell(coord, out GridCell cell))
             {
-                if (cell.type == CellType.Wall) break;
+                // Kiara's Fire Wall is just as impervious as a real Wall -
+                // see FireWallBlock's own comment.
+                if (cell.type == CellType.Wall || cell.type == CellType.FireWall) break;
                 cells.Add(coord);
                 if (cell.type == CellType.Destructible || cell.type == CellType.Pushable || cell.type == CellType.Bomb) break;
             }
@@ -472,7 +474,9 @@ public class BombBase : NetworkBehaviour
 
             if (GridManager.Instance.TryGetCell(coord, out GridCell cell))
             {
-                if (cell.type == CellType.Wall) return;
+                // Kiara's Fire Wall is just as impervious as a real Wall -
+                // see FireWallBlock's own comment.
+                if (cell.type == CellType.Wall || cell.type == CellType.FireWall) return;
 
                 if (cell.type == CellType.Pushable)
                 {

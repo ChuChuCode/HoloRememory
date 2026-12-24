@@ -21,7 +21,17 @@ public enum CellType
     // movement/bomb placement the same way a Wall does, but unlike a Wall,
     // an explosion destroys it (PushableBlock.Break, called from
     // BombBase.SideExoplosion) instead of just stopping there.
-    Pushable
+    Pushable,
+    // Takanashi Kiara's "Fire Wall" (see FireWallBlock/KiaraSkill) - a
+    // standalone tile spawned at runtime, never part of a map's authored
+    // layout. Blocks movement/bomb placement and stops a blast exactly like
+    // Wall (BombBase.SideExoplosion/GetBlastCellsInDirection and
+    // NoelSkill.ApplyHammerEffect all treat the two identically) and is
+    // just as impervious - it only ever goes away on its own expiry timer.
+    // Added at the end, not alphabetically/logically grouped with Wall
+    // above, so every existing prefab's already-serialized GridCell.type
+    // index stays valid.
+    FireWall
 }
 
 [DisallowMultipleComponent]

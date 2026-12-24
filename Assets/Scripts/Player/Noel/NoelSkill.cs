@@ -291,6 +291,8 @@ public class NoelSkill : CharacterSkillBase
                     break;
                 case CellType.Wall:
                     return; // the one real solid obstacle left - blocks, no effect
+                case CellType.FireWall:
+                    return; // Kiara's Fire Wall is just as impervious - blocks, no effect
             }
             // Spawn / MinionSpawn / (Bush, already broken above): walkable
             // terrain, fall through to the character check below same as

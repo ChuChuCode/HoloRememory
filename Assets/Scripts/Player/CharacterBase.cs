@@ -1554,6 +1554,12 @@ public abstract class CharacterBase: Health
         canPassWalls = wallPass;
         canPassBombs = bombPass;
     }
+    // Takanashi Kiara-only passive (see KiaraController's override) - unlike
+    // canPassWalls/canPassBombs above, this is never granted by a pickup,
+    // it's just always true for her, so OnCollisionEnter below treats it the
+    // same way without needing its own SyncVar/TargetRpc plumbing.
+    protected virtual bool CanPassFireWalls => false;
+
     // Wall Pass/Bomb Pass are permanent, so once a given obstacle collider
     // has actually been touched while the matching buff is active, it can
     // be ignored for good - this also naturally covers anything placed
@@ -1565,11 +1571,12 @@ public abstract class CharacterBase: Health
     void OnCollisionEnter(Collision collision)
     {
         if (!isLocalPlayer) return;
-        if (!canPassWalls && !canPassBombs) return;
+        if (!canPassWalls && !canPassBombs && !CanPassFireWalls) return;
 
         bool shouldIgnore =
             (canPassWalls && collision.collider.GetComponentInParent<DestructibleBlock>() != null) ||
-            (canPassBombs && collision.collider.GetComponentInParent<BombBase>() != null);
+            (canPassBombs && collision.collider.GetComponentInParent<BombBase>() != null) ||
+            (CanPassFireWalls && collision.collider.GetComponentInParent<FireWallBlock>() != null);
         if (!shouldIgnore) return;
 
         foreach (Collider myCollider in GetComponentsInChildren<Collider>())
