@@ -200,6 +200,41 @@ public static class ProceduralShapes
         return root.transform;
     }
 
+    // Two-part placeholder prop (thin cylinder pole + flat board) for
+    // Otonose Kanade's "Monday Sign" - same "no real model/animation yet"
+    // reasoning and pivot-at-pole-base convention as BuildHammer/
+    // BuildScythe, just a flat board instead of a weapon head so the
+    // silhouette reads as a held signboard.
+    public static Transform BuildSign(Transform parent, float poleLength, float boardSize, Color boardColor)
+    {
+        GameObject root = new GameObject("Sign");
+        root.transform.SetParent(parent, false);
+
+        GameObject pole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        pole.name = "Pole";
+        UnityEngine.Object.Destroy(pole.GetComponent<Collider>());
+        pole.transform.SetParent(root.transform, false);
+        // Same thickness ratio as BuildHammer/BuildScythe's own handle -
+        // the original 0.08 here was thin enough to read as no handle at
+        // all.
+        pole.transform.localScale = new Vector3(boardSize * 0.15f, poleLength * 0.5f, boardSize * 0.15f);
+        pole.transform.localPosition = new Vector3(0f, poleLength * 0.5f, 0f);
+        ApplyColor(pole.GetComponent<Renderer>(), new Color(0.4f, 0.26f, 0.13f));
+
+        GameObject board = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        board.name = "Board";
+        UnityEngine.Object.Destroy(board.GetComponent<Collider>());
+        board.transform.SetParent(root.transform, false);
+        board.transform.localScale = new Vector3(boardSize, boardSize * 0.6f, boardSize * 0.08f);
+        // Mounted entirely above the pole's own tip (bottom edge resting
+        // right at poleLength), not centered straddling it - reads as a
+        // board on top of a stick instead of the two halves overlapping.
+        board.transform.localPosition = new Vector3(0f, poleLength + boardSize * 0.3f, 0f);
+        ApplyColor(board.GetComponent<Renderer>(), boardColor);
+
+        return root.transform;
+    }
+
     // Toggles the Renderer on every descendant of `root` whose name exactly
     // matches one of `names` - a leftover from when this model's head/face
     // was assumed to live on its own named sub-objects. It doesn't: the FBX

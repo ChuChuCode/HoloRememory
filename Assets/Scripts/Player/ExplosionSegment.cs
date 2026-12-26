@@ -113,7 +113,7 @@ public class ExplosionSegment : NetworkBehaviour
         // item's exact position isn't grid-snapped the way a character's
         // hit detection needs to be.
         Item item = other.GetComponentInParent<Item>();
-        if (item != null)
+        if (item != null && !item.BlastImmune)
         {
             NetworkServer.Destroy(item.gameObject);
         }

@@ -6376,6 +6376,8 @@ MonoBehaviour:
   - {fileID: 9093653501188938057, guid: 90f4ed45d06c4a32b5809415bc4aa9c6, type: 3}
   - {fileID: 3566844430930781413, guid: e6d56ee7d1a0144038502523967fbf9d, type: 3}
   - {fileID: 9093653501188938057, guid: d519ea485be246398780a95cac55074f, type: 3}
+  - {fileID: 9093653501188938057, guid: ee8aa970ea2241b3a3221e41a4508054, type: 3}
+  - {fileID: 3131200659377966841, guid: 0c70d05291ad4f9ca70d53a536f986ea, type: 3}
   exceptionsDisconnect: 1
   snapshotSettings:
     bufferTimeMultiplier: 2
@@ -22838,6 +22840,8 @@ MonoBehaviour:
   - {fileID: 9093653501188938057, guid: 90f4ed45d06c4a32b5809415bc4aa9c6, type: 3}
   - {fileID: 3566844430930781413, guid: e6d56ee7d1a0144038502523967fbf9d, type: 3}
   - {fileID: 9093653501188938057, guid: d519ea485be246398780a95cac55074f, type: 3}
+  - {fileID: 9093653501188938057, guid: ee8aa970ea2241b3a3221e41a4508054, type: 3}
+  - {fileID: 3131200659377966841, guid: 0c70d05291ad4f9ca70d53a536f986ea, type: 3}
   exceptionsDisconnect: 1
   snapshotSettings:
     bufferTimeMultiplier: 2

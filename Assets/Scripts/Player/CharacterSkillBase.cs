@@ -212,6 +212,19 @@ public abstract class CharacterSkillBase : NetworkBehaviour
     // gets spent), false to no-op the attempt for free.
     protected abstract bool Activate();
 
+    // Called the instant a shield this character granted itself (see
+    // CharacterBase.BeginShield) absorbs a hit instead of letting it through -
+    // e.g. Kanade's Monday Sign flying out of her hands. Empty default; only
+    // a skill that calls BeginShield needs to override this.
+    public virtual void OnShieldBroken() { }
+
+    // Called once from CharacterBase.ResetMovementStatesOnDeath (shared by
+    // every death path, including Sudden Death) - any lingering state a
+    // skill left behind beyond its own SP/cooldown (e.g. Kanade's unclaimed
+    // dropped sign) should never survive past a death. Empty default; most
+    // skills have nothing extra to clear here.
+    public virtual void OnOwnerDied() { }
+
 }
 
 }

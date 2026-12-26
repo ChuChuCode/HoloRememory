@@ -160,6 +160,15 @@ public abstract class CharacterBase: Health
     Color[] bodyOriginalColors;
     bool bodyColorCaptured;
     bool isSkillLocked;
+    // Forces facingDir (and the visible body rotation) to a fixed direction,
+    // ignoring movement input entirely, until released - e.g. Kanade's
+    // Monday Sign, which should always face forward while raised regardless
+    // of which way movement is held. Separate from isSkillLocked, which only
+    // stops her from actually moving - CharacterMove still updates facingDir
+    // off raw input even while isSkillLocked (that's what lets Callie/Noel
+    // turn in place during their own aim lock), so a skill that also needs
+    // facing itself pinned needs this instead.
+    bool isFacingForced;
 
     [Header("Bush")]
     // Server-authoritative (see BushBlock.OnTriggerEnter/Exit) - set here
@@ -708,6 +717,30 @@ public abstract class CharacterBase: Health
         SetSkillLock(false);
     }
     bool isBombImmune;
+    // A character's own shield-type skill (e.g. Kanade's Monday Sign) - fully
+    // immune to damage for a duration, same effect as isBombImmune, but ends
+    // the instant it actually absorbs a hit (see HealthDamage) rather than
+    // running out its full timer regardless, and tells the owning skill
+    // component when that happens (CharacterSkillBase.OnShieldBroken).
+    // isBombImmune is also granted by unrelated windows (Mount dismount,
+    // Moai Transformation, Runaway Charge) that must never trigger that
+    // reaction, which is why this needs its own separate flag instead of
+    // just reusing isBombImmune directly.
+    bool isShielded;
+    Coroutine shieldRoutine;
+    [Server]
+    public void BeginShield(float duration)
+    {
+        if (shieldRoutine != null) StopCoroutine(shieldRoutine);
+        isShielded = true;
+        shieldRoutine = StartCoroutine(EndShieldAfter(duration));
+    }
+    IEnumerator EndShieldAfter(float duration)
+    {
+        yield return new WaitForSeconds(duration);
+        isShielded = false;
+        shieldRoutine = null;
+    }
     GameObject mountVisualInstance;
     // Client-local mirror of "is currently mounted" - the elevated ride
     // height has nothing solid under it, so gravity has to stay off for the
@@ -968,6 +1001,16 @@ public abstract class CharacterBase: Health
     public override bool HealthDamage(int damage)
     {
         if (isBombImmune) return false;
+        // A shield (see BeginShield) absorbs exactly one hit, then breaks -
+        // the owning skill reacts to that (e.g. Kanade's sign flying out of
+        // her hands), unlike isBombImmune above which just silently no-ops.
+        if (isShielded)
+        {
+            isShielded = false;
+            if (shieldRoutine != null) { StopCoroutine(shieldRoutine); shieldRoutine = null; }
+            skillComponent?.OnShieldBroken();
+            return false;
+        }
         // Same absorb-the-hit-instead-of-the-driver idiom as a Mount above -
         // a bomb catching the car ends the charge (the driver jumps clear)
         // rather than reaching health/lives at all. EndRunawayCharge below
@@ -1082,6 +1125,10 @@ public abstract class CharacterBase: Health
     {
         AbortHeadBomb();
         if (isOnRunawayCharge) EndRunawayCharge();
+        // Same reasoning, but for a skill's own lingering state that isn't a
+        // forced-movement lock - e.g. Kanade's unclaimed dropped sign
+        // shouldn't survive past her own death either.
+        skillComponent?.OnOwnerDied();
     }
     // Sudden Death's falling blocks (see Network_Manager's sudden-death
     // routine / FallingBlock) call this instead of HealthDamage - the whole
@@ -1316,6 +1363,11 @@ public abstract class CharacterBase: Health
     // }
     protected void CharacterMove(CallbackContext callback)
     {
+        // SetForcedFacing's whole point is to ignore movement input entirely
+        // while it holds - moveVector is left at whatever it already was,
+        // but isSkillLocked (set alongside this by every caller so far)
+        // already zeroes actual movement in FixedUpdate regardless.
+        if (isFacingForced) return;
         moveVector = callback.ReadValue<Vector2>();
         if (controlsReversed) moveVector = -moveVector;
         if (moveVector != Vector2.zero)
@@ -2063,6 +2115,21 @@ public abstract class CharacterBase: Health
         // this brief hop, or it drifts back down afterward.
         rd.useGravity = locked ? false : !isMountedLocally;
         if (locked) rd.velocity = Vector3.zero;
+    }
+    // Client-local, same as SetSkillLock - call directly if already running
+    // client-side (Callie/Noel's own aim-stage idiom), or via a skill's own
+    // TargetRpc if (like Kanade's) it only ever triggers server-side.
+    public void SetForcedFacing(bool forced, Vector2Int forcedDirection = default)
+    {
+        isFacingForced = forced;
+        if (!forced) return;
+        facingDir = forcedDirection;
+        // Same exclusions CharacterMove's own rotation write already uses -
+        // don't fight a locked/restricted/piloting-a-head-bomb body.
+        if (!isInputLocked && InputRestriction != TutorialInputRestriction.BombOnly && !IsPilotingHeadBomb)
+        {
+            transform.rotation = Quaternion.LookRotation(new Vector3(facingDir.x, 0, facingDir.y));
+        }
     }
     [Command]
     void CmdSpawnBomb()
