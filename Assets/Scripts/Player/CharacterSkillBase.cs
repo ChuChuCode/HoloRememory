@@ -177,13 +177,16 @@ public abstract class CharacterSkillBase : NetworkBehaviour
         if (owner != null && owner.InputRestriction != TutorialInputRestriction.None) return;
         StartCoroutine(ActivateAfterWindUp());
     }
-    // WindUpTime is 0 for every P0 skill, so this resolves immediately today.
-    // Reserved so a future wind-up animation just has to set WindUpTime and
-    // (TODO) trigger the animation here, without touching CmdActivate itself.
+    // WindUpTime is 0 (resolves immediately) for every skill except Usada
+    // Pekora's bazooka - see OnWindUpStarted for the actual wind-up pose/lock.
     IEnumerator ActivateAfterWindUp()
     {
         float windUpTime = data != null ? data.WindUpTime : 0f;
-        if (windUpTime > 0f) yield return new WaitForSeconds(windUpTime);
+        if (windUpTime > 0f)
+        {
+            OnWindUpStarted();
+            yield return new WaitForSeconds(windUpTime);
+        }
 
         // The resource is only spent if the skill actually happened - e.g.
         // Korone's Jump can be aimed at a blocked cell, and a wasted attempt
@@ -211,6 +214,13 @@ public abstract class CharacterSkillBase : NetworkBehaviour
     // (called from CmdActivate). Return true if it actually happened (energy
     // gets spent), false to no-op the attempt for free.
     protected abstract bool Activate();
+
+    // Called once, right as a nonzero WindUpTime actually starts counting
+    // down - e.g. Usada Pekora raising her bazooka and holding completely
+    // still/facing-locked for the whole windup instead of only reacting once
+    // Activate() itself finally runs a second later. Empty default; every
+    // other skill's WindUpTime is still 0, so this never fires for them.
+    protected virtual void OnWindUpStarted() { }
 
     // Called the instant a shield this character granted itself (see
     // CharacterBase.BeginShield) absorbs a hit instead of letting it through -

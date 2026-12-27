@@ -235,6 +235,75 @@ public static class ProceduralShapes
         return root.transform;
     }
 
+    // Two-part placeholder prop (long cylinder tube + small rear stock) for
+    // Usada Pekora's bazooka - same "no real model/animation yet" reasoning
+    // as BuildHammer/BuildScythe/BuildSign, built pointing along local +Z
+    // (forward) instead of standing upright like those, so resting it on her
+    // shoulder reads as aiming whichever way she's currently forced to face
+    // (see CharacterBase.SetForcedFacing) with no extra per-shot rotation.
+    public static Transform BuildBazooka(Transform parent, float tubeLength, float tubeRadius, Color tubeColor)
+    {
+        GameObject root = new GameObject("Bazooka");
+        root.transform.SetParent(parent, false);
+
+        GameObject tube = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        tube.name = "Tube";
+        UnityEngine.Object.Destroy(tube.GetComponent<Collider>());
+        tube.transform.SetParent(root.transform, false);
+        // Cylinder's default long axis is local Y - rotated 90 around X so
+        // it runs along local Z (forward) instead.
+        tube.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        tube.transform.localScale = new Vector3(tubeRadius, tubeLength * 0.5f, tubeRadius);
+        tube.transform.localPosition = new Vector3(0f, 0f, tubeLength * 0.5f);
+        ApplyColor(tube.GetComponent<Renderer>(), tubeColor);
+
+        GameObject stock = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        stock.name = "Stock";
+        UnityEngine.Object.Destroy(stock.GetComponent<Collider>());
+        stock.transform.SetParent(root.transform, false);
+        stock.transform.localScale = new Vector3(tubeRadius * 1.4f, tubeRadius * 1.4f, tubeRadius * 2f);
+        stock.transform.localPosition = new Vector3(0f, 0f, -tubeRadius);
+        ApplyColor(stock.GetComponent<Renderer>(), new Color(0.15f, 0.1f, 0.1f));
+
+        return root.transform;
+    }
+
+    // Two-part placeholder prop (cylinder body + diamond-shaped nose tip)
+    // for a travelling projectile with no real art/model yet - Usada
+    // Pekora's fired bazooka rocket. Built pointing along local +Z
+    // (forward), same axis PekoraRocket's own straight-line flight travels
+    // along, so parenting this under the flying object itself (whose
+    // transform rotation is already set to the fire direction at spawn)
+    // needs no extra per-shot rotation.
+    public static Transform BuildRocket(Transform parent, float length, float radius, Color color)
+    {
+        GameObject root = new GameObject("Rocket");
+        root.transform.SetParent(parent, false);
+
+        GameObject body = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        body.name = "Body";
+        UnityEngine.Object.Destroy(body.GetComponent<Collider>());
+        body.transform.SetParent(root.transform, false);
+        body.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        body.transform.localScale = new Vector3(radius, length * 0.5f, radius);
+        body.transform.localPosition = new Vector3(0f, 0f, length * 0.5f);
+        ApplyColor(body.GetComponent<Renderer>(), color);
+
+        GameObject nose = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        nose.name = "Nose";
+        UnityEngine.Object.Destroy(nose.GetComponent<Collider>());
+        nose.transform.SetParent(root.transform, false);
+        // A cube rotated 45/45 reads as a pointed diamond-shaped tip - same
+        // cheap placeholder trick as a low-poly warhead, without needing a
+        // real cone mesh.
+        nose.transform.localRotation = Quaternion.Euler(45f, 45f, 0f);
+        nose.transform.localScale = Vector3.one * (radius * 1.6f);
+        nose.transform.localPosition = new Vector3(0f, 0f, length + radius * 0.6f);
+        ApplyColor(nose.GetComponent<Renderer>(), new Color(0.6f, 0.1f, 0.1f));
+
+        return root.transform;
+    }
+
     // Toggles the Renderer on every descendant of `root` whose name exactly
     // matches one of `names` - a leftover from when this model's head/face
     // was assumed to live on its own named sub-objects. It doesn't: the FBX

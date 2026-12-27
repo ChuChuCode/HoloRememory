@@ -34,7 +34,7 @@ public class SkillData : ScriptableObject
     public float RegenAmount = 1f;
     [Tooltip("SkillPoint only. Seconds between each passive SP regen tick.")]
     public float RegenInterval = 3f;
-    [Tooltip("Delay between activating the skill and it actually happening - reserved for a future wind-up animation. 0 (instant) for every P0 skill.")]
+    [Tooltip("Delay between activating the skill and it actually happening - during this window CharacterSkillBase.OnWindUpStarted fires once (see Usada Pekora's bazooka). 0 (instant) for every other skill.")]
     public float WindUpTime = 0f;
 }
 }
