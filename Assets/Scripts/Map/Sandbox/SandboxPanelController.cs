@@ -69,6 +69,14 @@ public class SandboxPanelController : MonoBehaviour
         AddButton(toolsPanel, "+1 Bomb Count", () => owner.CmdDebugAddBombCount(1));
         AddButton(toolsPanel, "+1 Bomb Power", () => owner.CmdDebugAddBombPower(1));
         AddButton(toolsPanel, "+0.5 Move Speed", () => owner.CmdDebugAddMoveSpeed(0.5f));
+        // Lets a test pick which of a real match's two health models to
+        // test under (see CharacterBase.CmdDebugSetHealthMode's own
+        // comment) without needing to actually start one - e.g. confirming
+        // a skill's self-triggered explosion is lethal is only meaningful
+        // under OneLife's maxHealth = 1, not this character's much larger
+        // default HealthBar-mode maxHealth.
+        AddButton(toolsPanel, "Health: 1 Hit", () => owner.CmdDebugSetHealthMode(true));
+        AddButton(toolsPanel, "Health: Normal", () => owner.CmdDebugSetHealthMode(false));
         // Last, not first - distinct from everything above it (those all
         // build a test setup up, this tears the whole thing back down), same
         // reasoning as "Clear" being first in Placeables for the opposite

@@ -611,6 +611,16 @@ public class Network_Manager : NetworkManager
                 // LivesOverride above, just a flat generous number instead
                 // of a per-level value (there's no LevelConfig here at all).
                 if (SandboxModeActive) gameplayInsance.lives = 99;
+                // Default Sandbox straight into OneLife's "any hit kills"
+                // health model (see CharacterBase.CmdDebugSetHealthMode's
+                // own comment) - testing whether something is actually
+                // lethal is the common case, and this character's own much
+                // larger HealthBar-mode maxHealth would otherwise silently
+                // absorb the first several hits before a kill visibly
+                // confirms anything. The Sandbox panel's own "Health:
+                // Normal"/"Health: 1 Hit" buttons still switch freely from
+                // here if a test specifically needs the other model.
+                if (SandboxModeActive) gameplayInsance.maxHealth = 1;
                 // Now actually spawned/server-authoritative, so isServer reads
                 // correctly - sets currentHealth = maxHealth instead of
                 // relying on the SyncVar's hardcoded default of 1.
@@ -856,7 +866,14 @@ public class Network_Manager : NetworkManager
 
         float elapsed = 0f;
         const float timeout = 20f;
-        while (elapsed < timeout && PlayersInfoList.Exists(p => !p.MatchLoaded))
+        // Sandbox skips this wait entirely (not just the lockDuration below) -
+        // a direct Editor sandbox test never goes through the normal
+        // Lobby_Scene/PlayerObject.OnStartAuthority handshake that sets
+        // MatchLoaded (see CharacterBase.OnStartAuthority's CmdSetMatchLoaded),
+        // so PlayersInfoList.Exists(p => !p.MatchLoaded) would otherwise stay
+        // true for the full 20s timeout before input ever unlocks, even
+        // though SandboxModeActive already means lockDuration below is 0.
+        while (!SandboxModeActive && elapsed < timeout && PlayersInfoList.Exists(p => !p.MatchLoaded))
         {
             yield return null;
             elapsed += Time.deltaTime;

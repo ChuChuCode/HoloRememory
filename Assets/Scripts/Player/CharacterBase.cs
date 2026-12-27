@@ -110,6 +110,7 @@ public abstract class CharacterBase: Health
     float baseMoveSpeed;
     int baseBombPower;
     int baseMaxBombAmount;
+    int baseMaxHealth;
     [SerializeField] protected BombBase Bomb_Prefab;
     // Set by Miko's Blaze skill (see MikoSkill.Activate) - EVERY bomb THIS
     // character places before Time.time reaches bombFireExpiryTime leaves
@@ -1051,6 +1052,7 @@ public abstract class CharacterBase: Health
         baseMoveSpeed = moveSpeed;
         baseBombPower = bombPower;
         baseMaxBombAmount = maxBombAmount;
+        baseMaxHealth = maxHealth;
         // A Sandbox standing target (e.g. "Dummy (Person)") carries this
         // marker on its own prefab - checked here, before Player_List ever
         // sees it, rather than added then immediately removed afterward
@@ -2464,6 +2466,13 @@ public abstract class CharacterBase: Health
         replacement.CharacterID = newCharacterID;
         replacement.PlayerName = PlayerName;
         replacement.lives = 99; // same generous sandbox allowance as the initial spawn
+        // Same one-hit health default as the initial Sandbox spawn (see
+        // Network_Manager.cs's own SandboxModeActive override right before
+        // its InitialHealth() call) - without this, a freshly swapped-in
+        // character fell back to its own prefab's much larger HealthBar-mode
+        // maxHealth instead, silently undoing whatever health mode the
+        // Sandbox panel's "Health: 1 Hit"/"Health: Normal" buttons had set.
+        replacement.maxHealth = 1;
         replacement.InitialHealth();
         replacement.isInputLocked = false;
 
@@ -2659,6 +2668,22 @@ public abstract class CharacterBase: Health
         if (!Manager.SandboxModeActive) return;
         AddMoveSpeed(amount);
     }
+    // Lets a Sandbox test pick between the two health models a real match
+    // can end up in (see GameModeConfig.overrideHealth / Network_Manager's
+    // mode-based maxHealth override) without actually going through a full
+    // match-start flow - oneHit true mirrors OneLife/MultiLife's forced
+    // maxHealth = 1 (any hit kills), false restores this character's own
+    // prefab maxHealth (HealthBar mode). Also fully heals either way, same
+    // as InitialHealth, so switching mode never leaves her at some stale
+    // currentHealth left over from before the switch.
+    [Command]
+    public void CmdDebugSetHealthMode(bool oneHit)
+    {
+        if (!Manager.SandboxModeActive) return;
+        maxHealth = oneHit ? 1 : baseMaxHealth;
+        currentHealth = maxHealth;
+    }
+
     // "Full Reset" - wipes everything a test session could have left behind
     // except the player themselves and the map, so the next test starts
     // from a clean slate without reloading the whole scene.
@@ -2699,6 +2724,10 @@ public abstract class CharacterBase: Health
         bombAmount = baseMaxBombAmount;
         bombPower = baseBombPower;
         moveSpeed = baseMoveSpeed;
+        // Same reasoning - CmdDebugSetHealthMode's own one-hit toggle
+        // shouldn't carry into the next test setup either.
+        maxHealth = baseMaxHealth;
+        currentHealth = baseMaxHealth;
         TargetSyncBombAmount(connectionToClient, bombAmount, maxBombAmount);
         TargetSyncBombPower(connectionToClient, bombPower);
         TargetSyncMoveSpeed(connectionToClient, moveSpeed);
