@@ -631,6 +631,256 @@ public abstract class CharacterBase: Health
         NetworkServer.Spawn(obj);
         ApplySmokeHaste(hasteDuration);
     }
+    // Omaru Poruka's "Balance Ball Charge": same forced-forward, steerable,
+    // never-stops-on-its-own shape as Chihaya's Brake Failure
+    // (isOnRunawayCharge) - CheckBallCharge below is this skill's own
+    // version of CheckRunawayCharge's lookahead - but with three different
+    // outcomes instead of a single "stop" everywhere:
+    //   - rolling over a character doesn't end the ride at all, just slows
+    //     them (see CmdBallChargeEnterCell) - unlike isOnRunawayCharge's own
+    //     lookahead, which treats a character ahead exactly like a wall.
+    //   - rolling onto a bomb detonates it and ends the ride with no
+    //     explosion of her own (same "ram it, set it off, survive on the
+    //     normal post-dismount grace window" idiom as CmdEndRunawayCharge).
+    //   - hitting anything else solid (wall/destructible/pushable) ends the
+    //     ride AND drops an instant, zero-fuse bomb of her own right where
+    //     she's actually standing (see CmdBallChargeHitWall), using
+    //     ballExplosionPrefab - stashed at BeginBallCharge time the same way
+    //     BeginHeadBomb takes its own prefab as a parameter instead of a
+    //     field baked onto every character.
+    // Power scales with how far she's ridden before that happens: every
+    // ballChargeMilestoneCells cells crossed (tracked by
+    // CmdBallChargeEnterCell, reset at BeginBallCharge) bumps
+    // ballChargePower - the ball's OWN power, kept separate from her real
+    // bombPower stat (unlike the speed half, which does reuse the real,
+    // permanent AddMoveSpeed/moveSpeed plumbing) so a long ride only makes
+    // THIS explosion bigger, not every bomb she drops afterward. The ball
+    // itself also gets faster and harder to bail out of in time the longer
+    // the ride runs, through the real AddMoveSpeed stat.
+    [SyncVar(hook = nameof(OnBallChargeChanged))] bool isOnBallCharge;
+    public bool IsOnBallCharge => isOnBallCharge;
+    [SyncVar] Color ballChargeVisualColor = Color.white;
+    [SerializeField] float ballChargeSlowDuration = 1.5f;
+    [SerializeField] int ballChargeMilestoneCells = 5;
+    [SerializeField] int ballChargeMilestonePowerBonus = 1;
+    [SerializeField] float ballChargeMilestoneSpeedBonus = 0.5f;
+    [SerializeField] float ballChargeVisualRadius = 0.4f;
+    GameObject ballExplosionPrefab;
+    int ballChargeCellsTraveled;
+    Vector2Int ballChargeLastCell;
+    // The ball's own explosion power - starts at her real bombPower when the
+    // ride begins, then only this copy grows with distance (see
+    // CmdBallChargeEnterCell), never the real stat. Keeping it entirely
+    // separate from bombPower means a long ride only makes THIS blast
+    // bigger, not every bomb she places afterward too.
+    int ballChargePower;
+    // The speed half, unlike power above, is only ever meant to make THIS
+    // ride progressively harder to control - snapshotted here so
+    // EndBallCharge can restore it directly. Subtracting back the nominal
+    // granted amount instead (as this used to) under-restores whenever
+    // AddMoveSpeed's own maxMoveSpeed clamp silently discarded part of a
+    // milestone bonus mid-ride - the full nominal amount still got
+    // subtracted afterward, leaving her slower than her real original speed.
+    float ballChargeOriginalSpeed;
+    void OnBallChargeChanged(bool oldValue, bool newValue)
+    {
+        if (isLocalPlayer) moveVector = newValue ? new Vector2(facingDir.x, facingDir.y) : Vector2.zero;
+        if (newValue) ShowBallChargeVisual();
+        else HideBallChargeVisual();
+    }
+    [Server]
+    public void BeginBallCharge(GameObject explosionPrefab, Color visualColor)
+    {
+        ballExplosionPrefab = explosionPrefab;
+        ballChargeVisualColor = visualColor;
+        ballChargeCellsTraveled = 0;
+        ballChargePower = bombPower;
+        ballChargeOriginalSpeed = moveSpeed;
+        ballChargeLastCell = GridManager.Instance.WorldToGrid(transform.position);
+        isOnBallCharge = true;
+        TargetApplyBallChargeStagger(connectionToClient, true);
+    }
+    [Server]
+    public void EndBallCharge()
+    {
+        isOnBallCharge = false;
+        // Restores her exact pre-ride speed (see ballChargeOriginalSpeed) -
+        // the power half is deliberately left alone, same as a real
+        // BombPower item would be. moveSpeed isn't a SyncVar (see
+        // AddMoveSpeed's own TargetSyncMoveSpeed call) - movement runs
+        // client-authoritative on the owning client, so setting the
+        // server's own copy alone never reaches the client actually driving
+        // her Rigidbody, leaving her still at whatever speed it last synced.
+        moveSpeed = ballChargeOriginalSpeed;
+        TargetSyncMoveSpeed(connectionToClient, moveSpeed);
+        TargetApplyBallChargeStagger(connectionToClient, false);
+        // Same brief grace window reasoning as EndRunawayCharge - ramming a
+        // bomb or a wall shouldn't be a guaranteed self-kill the instant
+        // control returns (self-collision is meant to be safe, same as
+        // "類似千速" always was for Chihaya's own car). Only getting caught
+        // in a SEPARATE, external explosion - not the one this ride itself
+        // just caused - is meant to be a real death risk; HealthDamage no
+        // longer has an isOnBallCharge absorb branch for that in-ride case.
+        RestartBombImmune(mountStaggerDuration);
+    }
+    // Same stagger-lock timing Mount's own TargetApplyMount uses, but unlike
+    // Mount (which raises the whole root - nothing physical needs to stay
+    // grounded while mounted) this only raises "Model base", the fixed-name
+    // visual child every character prefab already has (same convention as
+    // GridHighlight) - raising the actual root/Rigidbody instead dragged the
+    // collider, GridHighlight and physics off the floor along with it,
+    // fighting gravity for the whole ride and leaving her unable to move
+    // once back down. The ball itself (ShowBallChargeVisual) stays a sibling
+    // of Model base, parented directly under the never-moving root, so it
+    // just sits at ProceduralShapes.BuildBall's own ordinary floor-resting
+    // height - only her visible body rises to stand on top of it.
+    [TargetRpc]
+    void TargetApplyBallChargeStagger(NetworkConnection target, bool charging)
+    {
+        float endYOffset = charging ? ballChargeVisualRadius * 2f : -(ballChargeVisualRadius * 2f);
+        StartCoroutine(BallChargeStaggerLockRoutine(mountStaggerDuration, endYOffset));
+    }
+    Transform ballChargeModelBase;
+    IEnumerator BallChargeStaggerLockRoutine(float duration, float endYOffset)
+    {
+        SetSkillLock(true);
+        yield return StartCoroutine(BallChargeModelHopRoutine(duration, endYOffset));
+        SetSkillLock(false);
+    }
+    IEnumerator BallChargeModelHopRoutine(float duration, float endYOffset)
+    {
+        if (ballChargeModelBase == null) ballChargeModelBase = transform.Find("Model base");
+        if (ballChargeModelBase == null) yield break;
+        Vector3 basePos = ballChargeModelBase.localPosition;
+        Vector3 targetPos = basePos + new Vector3(0, endYOffset, 0);
+        float elapsed = 0f;
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float t = elapsed / duration;
+            ballChargeModelBase.localPosition = Vector3.Lerp(basePos, targetPos, t);
+            yield return null;
+        }
+        ballChargeModelBase.localPosition = targetPos;
+    }
+    // One cell ahead in facingDir (same spot CheckRunawayCharge/
+    // CheckPushableBlock already look at), checked every tick the ride is
+    // still active - a Bomb ahead takes priority over the general
+    // IsOccupied check below since GridManager.IsOccupied treats Bomb as
+    // occupied too (it would otherwise always fall into the "hit a wall"
+    // branch and never actually detonate anything). A character standing
+    // at `next` is deliberately not a stop condition at all - that's
+    // CmdBallChargeEnterCell's job (slows anyone sharing the cell she's
+    // actually just rolled INTO, not the one still ahead of her).
+    void CheckBallCharge()
+    {
+        if (!isOnBallCharge) return;
+
+        Vector2Int current = GridManager.Instance.WorldToGrid(transform.position);
+        if (current != ballChargeLastCell)
+        {
+            ballChargeLastCell = current;
+            CmdBallChargeEnterCell();
+        }
+
+        Vector2Int next = current + facingDir;
+        if (GridManager.Instance.TryGetCell(next, out GridCell cell) && cell.type == CellType.Bomb)
+        {
+            CmdBallChargeHitBomb();
+            return;
+        }
+        if (GridManager.Instance.IsOccupied(next))
+        {
+            CmdBallChargeHitWall();
+        }
+    }
+    [Command]
+    void CmdBallChargeEnterCell()
+    {
+        if (!isOnBallCharge) return;
+        ballChargeCellsTraveled++;
+        if (ballChargeCellsTraveled % ballChargeMilestoneCells == 0)
+        {
+            ballChargePower += ballChargeMilestonePowerBonus;
+            AddMoveSpeed(ballChargeMilestoneSpeedBonus);
+        }
+
+        // Same two-list sweep as GridManager.IsPlayerAt (Player_List, then
+        // Sandbox's own dummy targets) - this needs the actual CharacterBase
+        // reference to slow, not just a yes/no like IsPlayerAt returns. The
+        // `target == null` check specifically mirrors IsPlayerAt's own -
+        // a Sandbox dummy can be destroyed (NetworkServer.Destroy) without
+        // first being removed from SandboxTargetCharacters, and without this
+        // guard that throws a MissingReferenceException reading .transform
+        // on it, which Mirror treats as a fatal Command error and
+        // disconnects this client outright - every further Command (bomb/
+        // wall detection included) silently stops arriving from that point
+        // on, which is what actually caused "rides forever, never explodes"
+        // instead of any obstacle-detection bug.
+        Vector2Int coord = GridManager.Instance.WorldToGrid(transform.position);
+        foreach (CharacterBase player in Manager.Player_List)
+        {
+            if (player == null || player == this || player.isDead) continue;
+            if (GridManager.Instance.WorldToGrid(player.transform.position) == coord) player.ApplyHammerHit(ballChargeSlowDuration);
+        }
+        foreach (CharacterBase target in Manager.SandboxTargetCharacters)
+        {
+            if (target == null || target.isDead) continue;
+            if (GridManager.Instance.WorldToGrid(target.transform.position) == coord) target.ApplyHammerHit(ballChargeSlowDuration);
+        }
+    }
+    [Command]
+    void CmdBallChargeHitBomb()
+    {
+        if (!isOnBallCharge) return;
+        Vector2Int hitCoord = GridManager.Instance.WorldToGrid(transform.position) + facingDir;
+        // EndBallCharge BEFORE SpawnExplosion - grants its own post-dismount
+        // RestartBombImmune window right away, same as CmdEndRunawayCharge's
+        // identical ordering, so ramming the bomb is survivable (self-
+        // collision is meant to be safe) regardless of whether this
+        // existing bomb's own SpawnExplosion() happens to resolve damage
+        // synchronously within this same call.
+        EndBallCharge();
+        if (GridManager.Instance.TryGetCell(hitCoord, out GridCell cell) && cell.type == CellType.Bomb)
+        {
+            BombBase bomb = cell.GetComponent<BombBase>();
+            if (bomb != null) bomb.SpawnExplosion();
+        }
+    }
+    [Command]
+    void CmdBallChargeHitWall()
+    {
+        if (!isOnBallCharge) return;
+        if (ballExplosionPrefab != null)
+        {
+            Vector2Int originCoord = GridManager.Instance.WorldToGrid(transform.position);
+            GameObject obj = Instantiate(ballExplosionPrefab, GridManager.Instance.GridToWorld(originCoord), Quaternion.identity);
+            BombBase bomb = obj.GetComponent<BombBase>();
+            bomb.SetOwner(this);
+            bomb.SetPower(ballChargePower);
+            bomb.SetCountsTowardBombLimit(false);
+            bomb.SetFuseTime(0f);
+            NetworkServer.Spawn(obj);
+        }
+        EndBallCharge();
+    }
+    GameObject ballChargeVisualInstance;
+    // Placeholder only, same spirit as ShowRunawayChargeVisual - a plain
+    // tinted sphere standing in for a real balance-ball model/animation.
+    // Parented under the root (never raised - see TargetApplyBallChargeStagger),
+    // so BuildBall's own default floor-resting placement is already correct;
+    // only "Model base" rises to visually stand on top of it.
+    void ShowBallChargeVisual()
+    {
+        if (ballChargeVisualInstance != null) Destroy(ballChargeVisualInstance);
+        Transform ball = ProceduralShapes.BuildBall(transform, ballChargeVisualRadius, ballChargeVisualColor);
+        ballChargeVisualInstance = ball.gameObject;
+    }
+    void HideBallChargeVisual()
+    {
+        if (ballChargeVisualInstance != null) Destroy(ballChargeVisualInstance);
+        ballChargeVisualInstance = null;
+    }
     // What FixedUpdate actually drives movement with - moveSpeed alone
     // doesn't reflect a mount's speed bonus/penalty or standing in lava, so
     // anything displaying "current speed" (LocalPlayerHUD) should read
@@ -948,8 +1198,10 @@ public abstract class CharacterBase: Health
         // Mount both already cover their own lock with full bomb immunity,
         // see HealthDamage/RestartBombImmune) would otherwise let her drop a
         // bomb on the one cell she's stuck standing in and have no way to
-        // ever walk off it before it goes off.
-        bool wantsAutoPlace = !isSkillLocked && (forcedAutoBomb || (isHoldingBomb && Time.time - holdStartTime >= autoBombHoldThreshold));
+        // ever walk off it before it goes off. isOnBallCharge excluded for
+        // the whole ride too (not just its own brief stagger-lock window) -
+        // by design, placing bombs while balanced on the ball isn't allowed.
+        bool wantsAutoPlace = !isSkillLocked && !isOnBallCharge && (forcedAutoBomb || (isHoldingBomb && Time.time - holdStartTime >= autoBombHoldThreshold));
         if (wantsAutoPlace && Time.time >= nextBombPlaceTime)
         {
             Vector2Int currentCell = GridManager.Instance.WorldToGrid(transform.position);
@@ -974,11 +1226,12 @@ public abstract class CharacterBase: Health
             skillComponent.CancelAim();
             return;
         }
-        // Same isSkillLocked exclusion as the auto-place check above - an
-        // immediate press-to-place (not just holding) would otherwise still
-        // slip a bomb in under her own feet while she's rooted in place with
-        // no way to step off it.
-        if (isSkillLocked) return;
+        // Same isSkillLocked/isOnBallCharge exclusion as the auto-place
+        // check above - an immediate press-to-place (not just holding)
+        // would otherwise still slip a bomb in under her own feet while
+        // she's rooted in place with no way to step off it, or let her drop
+        // bombs while riding the ball at all.
+        if (isSkillLocked || isOnBallCharge) return;
 
         isHoldingBomb = true;
         holdStartTime = Time.time;
@@ -1023,6 +1276,16 @@ public abstract class CharacterBase: Health
             EndRunawayCharge();
             return false;
         }
+        // Deliberately NOT the same absorb-the-hit idiom isOnRunawayCharge
+        // gets above - self-collision (ramming a bomb/wall) is still safe
+        // (EndBallCharge's own RestartBombImmune covers that, same as
+        // EndRunawayCharge), but getting caught in a SEPARATE explosion
+        // while still actively riding should be a real death risk, not
+        // absorbed into just ending the ride harmlessly. A hit that doesn't
+        // kill her just falls through to base.HealthDamage below with the
+        // ride left running; one that does, ResetMovementStatesOnDeath
+        // already ends the charge (see its own isOnBallCharge check) when
+        // she actually dies.
         if (currentMount != null)
         {
             Dismount();
@@ -1125,6 +1388,7 @@ public abstract class CharacterBase: Health
     {
         AbortHeadBomb();
         if (isOnRunawayCharge) EndRunawayCharge();
+        if (isOnBallCharge) EndBallCharge();
         // Same reasoning, but for a skill's own lingering state that isn't a
         // forced-movement lock - e.g. Kanade's unclaimed dropped sign
         // shouldn't survive past her own death either.
@@ -1420,7 +1684,7 @@ public abstract class CharacterBase: Health
         // keeps carrying it forward in whatever direction it's still facing
         // instead of actually stopping (see isOnRunawayCharge/
         // activeHeadBomb's own comments).
-        moveVector = (isOnRunawayCharge || IsPilotingHeadBomb) ? new Vector2(facingDir.x, facingDir.y) : Vector2.zero;
+        moveVector = (isOnRunawayCharge || isOnBallCharge || IsPilotingHeadBomb) ? new Vector2(facingDir.x, facingDir.y) : Vector2.zero;
     }
     // Named (not inline lambda) so OnDestroy can unsubscribe the exact same
     // delegate - an inline lambda can never be removed with -=, it creates a
@@ -1501,6 +1765,7 @@ public abstract class CharacterBase: Health
 
         CheckPushableBlock();
         CheckRunawayCharge();
+        CheckBallCharge();
     }
     // Client-side "when should I actually ask the server to push" timer -
     // the server (CmdTryPushBlock/PushableBlock.TryPush) re-validates
@@ -2394,7 +2659,6 @@ public abstract class CharacterBase: Health
         if (!Manager.SandboxModeActive) return;
         AddMoveSpeed(amount);
     }
-
     // "Full Reset" - wipes everything a test session could have left behind
     // except the player themselves and the map, so the next test starts
     // from a clean slate without reloading the whole scene.

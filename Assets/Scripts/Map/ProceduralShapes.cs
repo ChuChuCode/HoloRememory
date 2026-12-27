@@ -304,6 +304,27 @@ public static class ProceduralShapes
         return root.transform;
     }
 
+    // Single-primitive placeholder prop (no real art yet) for Omaru
+    // Poruka's circus balance ball - unlike BuildHammer/BuildScythe/
+    // BuildSign/BuildBazooka/BuildRocket (all two-part, pivoted so a parent
+    // rotation points them somewhere), a ball has no "forward" to point and
+    // just needs to visually sit on the floor under its parent - pivoted at
+    // its own center, lifted by exactly `radius` so its bottom rests at the
+    // parent's local y=0 instead of poking half the sphere into the ground.
+    public static Transform BuildBall(Transform parent, float radius, Color color)
+    {
+        GameObject ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        ball.name = "Ball";
+        UnityEngine.Object.Destroy(ball.GetComponent<Collider>());
+        ball.transform.SetParent(parent, false);
+        // Unity's Sphere primitive is 1 unit in diameter at scale 1.
+        ball.transform.localScale = Vector3.one * (radius * 2f);
+        ball.transform.localPosition = new Vector3(0f, radius, 0f);
+        ApplyColor(ball.GetComponent<Renderer>(), color);
+
+        return ball.transform;
+    }
+
     // Toggles the Renderer on every descendant of `root` whose name exactly
     // matches one of `names` - a leftover from when this model's head/face
     // was assumed to live on its own named sub-objects. It doesn't: the FBX
